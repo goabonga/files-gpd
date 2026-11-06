@@ -27,11 +27,4 @@ You can expect an acknowledgement within **3 business days**, a triage
 assessment within **10 business days**, and a fix or written mitigation
 plan before any public disclosure.
 
-## Scope
-
-files is a small terminal program. The parts most relevant to security
-are the handling of command-line arguments and of the folders it lists.
-Vulnerabilities in third-party tools (compilers, libc, ncurses, ctui)
-should be reported upstream.
-
 Thanks for helping keep the project and its users safe.
