@@ -8,6 +8,7 @@
 #include "mime.h"
 #include "preview.h"
 
+#include <ctui/image.h>
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
@@ -19,6 +20,7 @@
 #include <locale.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define BRAND_UNICODE "\xef\x81\xbc" /* the open folder of the ctui tree */
@@ -41,7 +43,13 @@ typedef struct files_view {
 	ctui_panel info;
 	files_preview preview;
 	char panel_path[4096]; /* the entry in the panels, empty to reread it */
-	char scrolled[4096];   /* the entry top[] belongs to */
+	struct preview_key {   /* what the preview was built for */
+		char path[4096];
+		int width;
+		off_t size;
+		struct timespec mtime;
+	} built;
+	char scrolled[4096]; /* the entry top[] belongs to */
 	size_t top[PANEL_COUNT];
 	ctui_scrollbar panel_bar;
 	char message[256]; /* the last tree error, until the next key */
@@ -125,9 +133,51 @@ static int panel_rows(void)
 
 /* Draws the selected tab from row y in a width x rows area; returns the rows
  * of its whole content. */
+/* Rebuilds the preview, which may decode a video, only when the entry, its
+ * size or date, or the width changed. */
+static void refresh_preview(files_view *v, const char *path, int width)
+{
+	struct stat st = {0};
+	struct preview_key *b = &v->built;
+
+	lstat(path, &st);
+	if (strcmp(b->path, path) == 0 && b->width == width &&
+	    b->size == st.st_size && b->mtime.tv_sec == st.st_mtim.tv_sec &&
+	    b->mtime.tv_nsec == st.st_mtim.tv_nsec)
+		return;
+	files_preview_build(&v->preview, path, width, ctui_theme_unicode());
+	snprintf(b->path, sizeof(b->path), "%s", path);
+	b->width = width;
+	b->size = st.st_size;
+	b->mtime = st.st_mtim;
+}
+
+/* The picture above its caption; nothing scrolls. */
+static size_t draw_media(files_view *v, int y, int x, int width, int rows)
+{
+	const files_media *m = &v->preview.media;
+	int caption = (int)v->preview.doc.line_count;
+	int picture = rows - caption - 1;
+	ctui_image image = {m->pixels, m->width, m->height, 3,
+			    (size_t)m->width * 3};
+	ctui_image_view view = ctui_image_view_default();
+	ctui_rt_view text = {.ellipsis = true};
+
+	view.renderer = CTUI_IMAGE_PIXELS;
+	if (picture < 2)
+		picture = 0;
+	if (picture)
+		ctui_image_draw(&image, &view, y, x, width, picture);
+	ctui_rt_draw(&v->preview.doc, &text, y + (picture ? picture + 1 : 0), x,
+		     width, rows - (picture ? picture + 1 : 0));
+	return (size_t)rows;
+}
+
 static size_t draw_tab(files_view *v, int y, int x, int width, int rows,
 		       size_t top)
 {
+	if (v->tabs.selected == PANEL_PREVIEW && v->preview.has_media)
+		return draw_media(v, y, x + 2, width - 2, rows);
 	if (v->tabs.selected == PANEL_PREVIEW) {
 		/* Two columns of margin, like the rows of the Info tab. */
 		ctui_rt_view view = {.ellipsis = true, .top = top};
@@ -158,8 +208,7 @@ static void draw_panel(files_view *v)
 	/* The last column is kept for the scrollbar. */
 	if (strcmp(path, v->panel_path) != 0) {
 		files_info_build(&v->info, path);
-		files_preview_build(&v->preview, path, width - 3,
-				    ctui_theme_unicode());
+		refresh_preview(v, path, width - 3);
 		snprintf(v->panel_path, sizeof(v->panel_path), "%s", path);
 	}
 	ctui_tabpanel_draw(&v->tabs, 1, x, width, false);
@@ -212,6 +261,7 @@ static void draw(files_view *v)
 		ctui_helpview_draw(&v->help.view);
 	ctui_style_end();
 	refresh();
+	ctui_image_flush(NULL);
 }
 
 /* Applies a key; false when the interface must close. */
@@ -378,9 +428,10 @@ static int loop(files_view *v)
 		if (key == ERR)
 			return 1;
 		v->panel_path[0] = '\0';
-		if (key == KEY_RESIZE)
+		if (key == KEY_RESIZE) {
+			ctui_image_pixels_reset();
 			clearok(stdscr, true);
-		else if (key == KEY_MOUSE)
+		} else if (key == KEY_MOUSE)
 			mouse(v);
 		else if (!handle(v, key))
 			return 0;

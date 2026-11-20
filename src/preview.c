@@ -4,6 +4,7 @@
 #include "preview.h"
 #include "archive_list.h"
 #include "info.h"
+#include "media.h"
 #include "mime.h"
 
 #include <ctui/text.h>
@@ -189,6 +190,30 @@ static bool archive_preview(builder *p, int fd)
 	return format != NULL;
 }
 
+/* Images and videos, by their MIME type; SVG is text and stays one. */
+static bool media_preview(builder *p, const char *path,
+			  const unsigned char *data, size_t size)
+{
+	const char *type = files_mime_type(data, size);
+
+	if (!type ||
+	    (strncmp(type, "image/", 6) != 0 &&
+	     strncmp(type, "video/", 6) != 0) ||
+	    strstr(type, "svg") || !files_media_load(&p->out->media, path))
+		return false;
+	p->out->has_media = true;
+	for (size_t i = 0; i < p->out->media.line_count; i++) {
+		if (!line(p))
+			break;
+		span(p, i ? CTUI_PAIR_MUTED : CTUI_PAIR_HEADING,
+		     p->out->media.lines[i]);
+		if (!i)
+			p->out->doc.spans[p->out->doc.span_count - 1].attrs =
+			    CTUI_RT_BOLD;
+	}
+	return true;
+}
+
 static void file_preview(builder *p, const char *path)
 {
 	unsigned char data[FILES_PREVIEW_BYTES];
@@ -213,6 +238,10 @@ static void file_preview(builder *p, const char *path)
 	if (!size) {
 		close(fd);
 		add(p, "(empty file)");
+		return;
+	}
+	if (media_preview(p, path, data, size)) {
+		close(fd);
 		return;
 	}
 	if (binary(data, size)) {
@@ -319,6 +348,8 @@ void files_preview_free(files_preview *preview)
 	free(preview->text);
 	free(preview->spans);
 	free(preview->lines);
+	files_media_free(&preview->media);
+	preview->has_media = false;
 	ctui_rt_doc_init(&preview->doc, NULL, 0, NULL, 0, NULL, 0);
 	preview->text = NULL;
 	preview->spans = NULL;
@@ -333,6 +364,8 @@ void files_preview_build(files_preview *preview, const char *path, int width,
 
 	preview->doc.span_count = preview->doc.line_count = 0;
 	preview->doc.text_len = 0;
+	files_media_free(&preview->media);
+	preview->has_media = false;
 	if (width < 1)
 		return;
 	if (lstat(path, &st) != 0)

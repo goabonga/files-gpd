@@ -31,6 +31,13 @@ const char *files_mime_file(const char *path)
 	return m ? magic_file(m, path) : NULL;
 }
 
+const char *files_mime_type(const void *data, size_t size)
+{
+	magic_t m = open_magic(MAGIC_MIME_TYPE);
+
+	return m ? magic_buffer(m, data, size) : NULL;
+}
+
 const char *files_mime_encoding(const void *data, size_t size)
 {
 	magic_t m = open_magic(MAGIC_MIME_ENCODING);

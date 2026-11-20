@@ -14,8 +14,10 @@ MAGIC_CFLAGS = $(shell $(PKG_CONFIG) --cflags libmagic)
 MAGIC_LIBS = $(shell $(PKG_CONFIG) --libs libmagic)
 ARCHIVE_CFLAGS = $(shell $(PKG_CONFIG) --cflags libarchive)
 ARCHIVE_LIBS = $(shell $(PKG_CONFIG) --libs libarchive)
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS)
+AV_CFLAGS = $(shell $(PKG_CONFIG) --cflags libavformat libavcodec libswscale libavutil)
+AV_LIBS = $(shell $(PKG_CONFIG) --libs libavformat libavcodec libswscale libavutil)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS) $(AV_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS) $(AV_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
 CXXFLAGS ?= -O2

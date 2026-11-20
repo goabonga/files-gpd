@@ -4,6 +4,8 @@
 #ifndef FILES_PREVIEW_H
 #define FILES_PREVIEW_H
 
+#include "media.h"
+
 #include <ctui/richtext.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,6 +19,8 @@ typedef struct files_preview {
 	char *text;
 	ctui_span *spans;
 	ctui_rt_line *lines;
+	bool has_media; /* an image above the text */
+	files_media media;
 } files_preview;
 
 /* False when out of memory; the preview is then empty but usable. */
@@ -26,7 +30,9 @@ void files_preview_free(files_preview *preview);
 /*
  * Replaces the preview with path: the start of a regular file, as text or
  * as a hex dump fitting in width columns when libmagic finds it binary, or
- * the entries of a folder, folders first. Anything else, links included,
+ * the entries of a folder, folders first; an image or a video holds the
+ * picture ffmpeg decodes, with its caption as text. Anything else, links
+ * included,
  * is not opened. unicode keeps non-ASCII text as is; otherwise each such
  * character becomes one ASCII cell.
  */

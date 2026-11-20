@@ -16,6 +16,9 @@
  * symbolic link and without opening special files; NULL when unknown. */
 const char *files_mime_file(const char *path);
 
+/* The MIME type of data ("image/png"); NULL when unknown. */
+const char *files_mime_type(const void *data, size_t size);
+
 /* The charset of data, "binary" when it is not text; NULL when unknown. */
 const char *files_mime_encoding(const void *data, size_t size);
 

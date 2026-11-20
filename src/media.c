@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Chris <goabonga@pm.me> */
+
+#include "media.h"
+
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/imgutils.h>
+#include <libavutil/log.h>
+#include <libswscale/swscale.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_PACKETS 512 /* read before giving up on a picture */
+
+typedef struct decoder {
+	AVFormatContext *format;
+	AVCodecContext *codec;
+	AVPacket *packet;
+	AVFrame *frame;
+	int stream;
+} decoder;
+
+static void close_decoder(decoder *d)
+{
+	av_frame_free(&d->frame);
+	av_packet_free(&d->packet);
+	avcodec_free_context(&d->codec);
+	avformat_close_input(&d->format);
+}
+
+static bool open_decoder(decoder *d, const char *path)
+{
+	char url[4200];
+	const AVCodec *codec = NULL;
+
+	/* The file protocol only, whatever the name of the file holds. */
+	snprintf(url, sizeof(url), "file:%s", path);
+	if (avformat_open_input(&d->format, url, NULL, NULL) < 0 ||
+	    avformat_find_stream_info(d->format, NULL) < 0)
+		return false;
+	d->stream = av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1,
+					&codec, 0);
+	if (d->stream < 0 || !codec)
+		return false;
+	d->codec = avcodec_alloc_context3(codec);
+	d->packet = av_packet_alloc();
+	d->frame = av_frame_alloc();
+	return d->codec && d->packet && d->frame &&
+	       avcodec_parameters_to_context(
+		   d->codec, d->format->streams[d->stream]->codecpar) >= 0 &&
+	       avcodec_open2(d->codec, codec, NULL) >= 0;
+}
+
+/* A file whose duration is known and whose stream has more than one frame
+ * is a video; pictures, animated ones included, are images. */
+static bool is_video(const decoder *d)
+{
+	const AVStream *s = d->format->streams[d->stream];
+
+	if ((unsigned)s->disposition & (unsigned)AV_DISPOSITION_ATTACHED_PIC)
+		return false;
+	return d->format->duration > AV_TIME_BASE / 10 &&
+	       !((unsigned)d->format->iformat->flags &
+		 (unsigned)AVFMT_NOTIMESTAMPS) &&
+	       strstr(d->format->iformat->name, "_pipe") == NULL &&
+	       strcmp(d->format->iformat->name, "image2") != 0 &&
+	       strcmp(d->format->iformat->name, "gif") != 0 &&
+	       strcmp(d->format->iformat->name, "webp") != 0;
+}
+
+static bool decode_frame(decoder *d)
+{
+	for (int read = 0; read < MAX_PACKETS; read++) {
+		int status = av_read_frame(d->format, d->packet);
+		if (status < 0) {
+			avcodec_send_packet(d->codec, NULL); /* drain */
+			return avcodec_receive_frame(d->codec, d->frame) >= 0;
+		}
+		bool ours = d->packet->stream_index == d->stream;
+		if (ours)
+			avcodec_send_packet(d->codec, d->packet);
+		av_packet_unref(d->packet);
+		if (ours && avcodec_receive_frame(d->codec, d->frame) >= 0)
+			return true;
+	}
+	return false;
+}
+
+static bool convert(files_media *m, const AVFrame *f)
+{
+	int w = f->width, h = f->height;
+
+	if (w < 1 || h < 1)
+		return false;
+	if (w > FILES_MEDIA_MAX_PIXELS || h > FILES_MEDIA_MAX_PIXELS) {
+		double scale = (double)FILES_MEDIA_MAX_PIXELS / (w > h ? w : h);
+		w = (int)(w * scale) > 0 ? (int)(w * scale) : 1;
+		h = (int)(h * scale) > 0 ? (int)(h * scale) : 1;
+	}
+	struct SwsContext *sws =
+	    sws_getContext(f->width, f->height, (enum AVPixelFormat)f->format,
+			   w, h, AV_PIX_FMT_RGB24, SWS_AREA, NULL, NULL, NULL);
+	m->pixels = malloc((size_t)w * (size_t)h * 3);
+	if (!sws || !m->pixels) {
+		sws_freeContext(sws);
+		return false;
+	}
+	uint8_t *planes[4] = {m->pixels, NULL, NULL, NULL};
+	int strides[4] = {w * 3, 0, 0, 0};
+	int rows = sws_scale(sws, (const uint8_t *const *)f->data, f->linesize,
+			     0, f->height, planes, strides);
+	sws_freeContext(sws);
+	m->width = w;
+	m->height = h;
+	return rows == h;
+}
+
+static void describe(files_media *m, const decoder *d)
+{
+	const AVCodecParameters *p = d->format->streams[d->stream]->codecpar;
+	const char *format = d->format->iformat->long_name
+				 ? d->format->iformat->long_name
+				 : d->format->iformat->name;
+	const char *codec = avcodec_get_name(p->codec_id);
+
+	m->line_count = 0;
+	if (!m->video) {
+		snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
+			 "%s image, %dx%d", codec, p->width, p->height);
+		return;
+	}
+	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]), "%s", format);
+	int64_t seconds = d->format->duration / AV_TIME_BASE;
+	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
+		 "Duration %02lld:%02lld:%02lld", (long long)(seconds / 3600),
+		 (long long)(seconds / 60 % 60), (long long)(seconds % 60));
+	AVRational rate = d->format->streams[d->stream]->avg_frame_rate;
+	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
+		 "Video %s %dx%d, %.2f fps", codec, p->width, p->height,
+		 rate.den ? av_q2d(rate) : 0.0);
+	int audio = av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1,
+					d->stream, NULL, 0);
+	if (audio >= 0) {
+		const AVCodecParameters *a =
+		    d->format->streams[audio]->codecpar;
+		snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
+			 "Audio %s, %d Hz, %d channels",
+			 avcodec_get_name(a->codec_id), a->sample_rate,
+			 a->ch_layout.nb_channels);
+	}
+}
+
+bool files_media_load(files_media *media, const char *path)
+{
+	decoder d = {0};
+	bool ok = false;
+
+	memset(media, 0, sizeof(*media));
+	av_log_set_level(AV_LOG_QUIET); /* nothing may reach the terminal */
+	if (open_decoder(&d, path)) {
+		media->video = is_video(&d);
+		if (media->video &&
+		    av_seek_frame(d.format, -1, d.format->duration / 10,
+				  AVSEEK_FLAG_BACKWARD) >= 0)
+			avcodec_flush_buffers(d.codec);
+		ok = decode_frame(&d) && convert(media, d.frame);
+		if (ok)
+			describe(media, &d);
+	}
+	close_decoder(&d);
+	if (!ok)
+		files_media_free(media);
+	return ok;
+}
+
+void files_media_free(files_media *media)
+{
+	free(media->pixels);
+	memset(media, 0, sizeof(*media));
+}
