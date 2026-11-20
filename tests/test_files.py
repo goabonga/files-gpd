@@ -16,6 +16,7 @@ import sys
 import tempfile
 import termios
 import time
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -34,15 +35,20 @@ class FilesTests(unittest.TestCase):
         (self.root / "alpha_dir").mkdir(parents=True)
         (self.root / "alpha_dir" / "gamma.py").write_text("")
         (self.root / "beta.txt").write_text("")
+        self.config = Path(self.directory.name) / "config"
         self.screens = {}
         self.output = {}
 
     def tearDown(self):
         self.directory.cleanup()
 
+    def write_config(self, text):
+        (self.config / "files").mkdir(parents=True, exist_ok=True)
+        (self.config / "files" / "config.toml").write_text(text)
+
     def environment(self, **extra):
         env = dict(os.environ, TERM="xterm-256color", LC_ALL="C", CTUI_ASCII="1",
-                   HOME=self.directory.name)
+                   HOME=self.directory.name, XDG_CONFIG_HOME=str(self.config))
         env.update(extra)
         return {key: value for key, value in env.items() if value is not None}
 
@@ -203,6 +209,54 @@ class FilesTests(unittest.TestCase):
         with self.session(LC_ALL="C.UTF-8", CTUI_ASCII=None) as (master, _, _):
             self.read_until(master, POWERLINE, raw=True)
             self.read_until(master, FOLDER_ICON, raw=True)
+
+    def test_dump_config_round_trips(self):
+        result = self.cli("--dump-config")
+        self.assertEqual(result.returncode, 0)
+        settings = tomllib.loads(result.stdout.decode())
+        self.assertEqual(settings["keybindings"]["quit"], ["q", "Ctrl+Q"])
+        self.assertIn("bar", settings["theme"])
+        self.write_config(result.stdout.decode())
+        check = self.cli("--check-config")
+        self.assertEqual(check.returncode, 0)
+        self.assertIn(b"config.toml", check.stdout)
+
+    def test_check_config(self):
+        result = self.cli("--check-config")
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (0, b"Configuration valid: defaults\n", b""))
+        self.write_config('[keybindings]\nquit = "Hyper+Q"\n')
+        result = self.cli("--check-config")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"quit: invalid shortcut", result.stderr)
+
+    def test_invalid_config_stops_before_the_interface(self):
+        self.write_config("[keybindings]\nup = \"q\"\n")
+        master, slave = pty.openpty()
+        try:
+            process = subprocess.run([BINARY], cwd=self.root, stdin=slave, stdout=slave,
+                                     stderr=subprocess.PIPE, env=self.environment())
+        finally:
+            os.close(master)
+            os.close(slave)
+        self.assertEqual(process.returncode, 1)
+        self.assertIn(b"conflict between up and quit", process.stderr)
+
+    def test_configured_keybindings(self):
+        self.write_config('[keybindings]\nquit = "x"\ndown = "n"\nopen = "o"\n')
+        with self.session(exit_key=b"x") as (master, _, process):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"qj")
+            self.settle(master)
+            self.assertIsNone(process.poll())
+            self.assertIn(b"1/3", self.footer(master))
+            os.write(master, b"no")
+            self.read_until(master, b"gamma.py")
+
+    def test_configured_theme(self):
+        self.write_config('[theme]\nbar = "#ff0000"\n')
+        with self.session() as (master, _, _):
+            self.read_until(master, b"48;5;196", raw=True)
 
 
 if __name__ == "__main__":

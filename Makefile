@@ -19,7 +19,7 @@ CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic -Werror
 PREFIX  ?= /usr/local
 PYTHON  ?= python3
 SANITIZE ?= address,undefined
-SOURCES := $(wildcard src/*.c src/*.cpp include/*.h tests/*.c)
+SOURCES := $(wildcard src/*.c src/*.cpp include/*.h tests/*.c tests/*.h)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 

@@ -1,23 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "check.h"
 #include "files.h"
-
-#include <stdio.h>
 
 #include <stdlib.h>
 #include <string.h>
-
-static int failures;
-
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
-	} while (0)
 
 typedef struct run {
 	int status;
@@ -106,16 +94,28 @@ static void test_help(void)
 	}
 }
 
+static void test_config_options(void)
+{
+	const char *dump[] = {"files", "--dump-config"};
+	const char *check[] = {"files", "--check-config"};
+	run r;
+
+	setenv("XDG_CONFIG_HOME", "/nonexistent/files-test", 1);
+	r = cli(2, dump);
+	CHECK(r.status == 0);
+	CHECK(strstr(r.out, "[keybindings]") != NULL);
+	CHECK(strstr(r.out, "[theme]") != NULL);
+	r = cli(2, check);
+	CHECK(r.status == 0);
+	CHECK(strcmp(r.out, "Configuration valid: defaults\n") == 0);
+}
+
 int main(void)
 {
 	test_version();
 	test_invalid_arguments();
 	test_interface_root();
 	test_help();
-	if (failures) {
-		fprintf(stderr, "%d check(s) failed\n", failures);
-		return 1;
-	}
-	puts("all tests passed");
-	return 0;
+	test_config_options();
+	return check_report();
 }
