@@ -51,6 +51,9 @@ holds two tabs about the selected entry:
   files are read, at most 16 KiB of them, so a pipe or a device never blocks
   the preview.
 
+A tab longer than the screen shows a scrollbar; it scrolls by half a page and
+starts again at the top when another entry is selected.
+
 The icons and the powerline dividers need a UTF-8 locale and a
 [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with `CTUI_ASCII` set,
 ctui draws ASCII stand-ins such as `[D]` and `>`.
@@ -63,6 +66,7 @@ ctui draws ASCII stand-ins such as `[D]` and `>`.
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
 | `Tab` | Switch between the Info and Preview tabs |
+| `Ctrl+D`, `Ctrl+U` | Scroll the tab down or up half a page |
 | `F1`, `?` | Show the keyboard shortcuts |
 | `q`, `Ctrl+Q` | Quit |
 
@@ -89,12 +93,12 @@ files --check-config                                 # validate the file
 ```
 
 `[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
-`first`, `last`, `open`, `close`, `switch_panel`, `help`, `quit`) to a
-shortcut or to a list of up to four: a printable character (`q`, `?`),
-`Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`,
-`End`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or
-`Delete`. An empty list disables an action, except `quit`; a key cannot be
-bound to two actions.
+`first`, `last`, `open`, `close`, `switch_panel`, `scroll_down`, `scroll_up`,
+`help`, `quit`) to a shortcut or to a list of up to four: a printable
+character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`, `Down`,
+`Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`,
+`Backspace` or `Delete`. An empty list disables an action, except `quit`; a
+key cannot be bound to two actions.
 
 `[theme]` sets the ctui palette (`bar`, `dark`, `soft`, `inactive`, `text`,
 `green`, `red`, `yellow`, `info`, `green_bright`, `yellow_bright`,

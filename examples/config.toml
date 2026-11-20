@@ -9,6 +9,8 @@ last = ["End"]
 open = ["Enter", "Right", "l"]
 close = ["Left", "h"]
 switch_panel = ["Tab"]
+scroll_down = ["Ctrl+D"]
+scroll_up = ["Ctrl+U"]
 help = ["F1", "?"]
 quit = ["q", "Ctrl+Q"]
 
