@@ -1,0 +1,38 @@
+# files configuration; unspecified values retain their defaults.
+[keybindings]
+up = ["Up", "k"]
+down = ["Down", "j"]
+page_up = ["PageUp"]
+page_down = ["PageDown"]
+first = ["Home"]
+last = ["End"]
+open = ["Enter", "Right", "l"]
+close = ["Left", "h"]
+quit = ["q", "Ctrl+Q"]
+
+# xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
+[theme]
+foreground = -1
+background = -1
+bar = 235
+dark = 234
+soft = 240
+inactive = 245
+text = 230
+green = 64
+red = 160
+yellow = 136
+info = 60
+green_bright = 82
+yellow_bright = 220
+red_bright = 196
+accent = 75
+cyan = 80
+black = 16
+icon_blue = 75
+icon_cyan = 80
+icon_green = 114
+icon_yellow = 221
+icon_orange = 209
+icon_purple = 141
+icon_gray = 250

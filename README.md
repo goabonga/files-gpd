@@ -10,7 +10,8 @@ a status bar.
 
 ## Requirements
 
-A C11 compiler (gcc or clang), GNU `make`, `pkg-config`, `ncursesw` and
+A C11 compiler (gcc or clang), a C++11 compiler (g++ or clang++), GNU
+`make`, `pkg-config`, `ncursesw`, `json-c`, `toml11` and
 [ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose installation must
 provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom prefix). The terminal
 tests need Python 3.
@@ -42,7 +43,7 @@ position of the selection. The icons and the powerline dividers need a UTF-8
 locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
 `CTUI_ASCII` set, ctui draws ASCII stand-ins such as `[D]` and `>`.
 
-| Keys | Action |
+| Default keys | Action |
 | --- | --- |
 | `Up` / `k`, `Down` / `j` | Select the previous or next entry |
 | `PageUp`, `PageDown` | Move one page up or down |
@@ -50,6 +51,40 @@ locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
 | `q`, `Ctrl+Q` | Quit |
+
+The keys and the colours can be changed in the
+[configuration](#configuration).
+
+## Configuration
+
+files reads `$XDG_CONFIG_HOME/files/config.toml` (by default
+`~/.config/files/config.toml`) when it exists. Values left out keep their
+defaults; an invalid file stops files with a message before the interface
+starts.
+
+```bash
+mkdir -p ~/.config/files
+files --dump-config > ~/.config/files/config.toml   # start from the defaults
+files --check-config                                 # validate the file
+```
+
+`[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
+`first`, `last`, `open`, `close`, `quit`) to a shortcut or to a list of up to
+four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`,
+`Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`,
+`Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action,
+except `quit`; a key cannot be bound to two actions.
+
+`[theme]` sets the ctui palette (`bar`, `dark`, `soft`, `inactive`, `text`,
+`green`, `red`, `yellow`, `info`, `green_bright`, `yellow_bright`,
+`red_bright`, `accent`, `cyan`, `black`), the icon colours (`icon_blue`,
+`icon_cyan`, `icon_green`, `icon_yellow`, `icon_orange`, `icon_purple`,
+`icon_gray`) and the `foreground` and `background` of the tree, each as an
+xterm-256 index (`-1` is the terminal default), a colour name (`red`,
+`bright_blue`, `default`) or `#RRGGBB`.
+
+[examples/config.toml](examples/config.toml) lists every setting with its
+default value.
 
 ## Tests
 
