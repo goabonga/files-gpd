@@ -11,8 +11,10 @@ its terms.
 
 ## Development setup
 
-You need a C11 compiler (gcc or clang), `make`, `clang-format` and
-`clang-tidy`.
+You need a C11 compiler (gcc or clang), GNU `make`, `pkg-config`,
+`ncursesw`, [ctui](https://github.com/goabonga/ctui) >= 0.2.0, Python 3,
+`clang-format` and `clang-tidy`. The ctui installation must provide `ctui.pc`;
+set `PKG_CONFIG_PATH` if it is installed under a custom prefix.
 
 ```bash
 git clone https://github.com/goabonga/files.git
