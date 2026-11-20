@@ -25,7 +25,7 @@ from screen import Screen
 BINARY = os.path.abspath(sys.argv.pop(1))
 POWERLINE = "".encode()
 FOLDER_ICON = "".encode()
-DOWN, RIGHT, F1, ESC = b"\x1bOB", b"\x1bOC", b"\x1bOP", b"\x1b"
+DOWN, RIGHT, F1, ESC, TAB = b"\x1bOB", b"\x1bOC", b"\x1bOP", b"\x1b", b"\t"
 
 
 class FilesTests(unittest.TestCase):
@@ -209,6 +209,46 @@ class FilesTests(unittest.TestCase):
             self.click(master, 2, 70)
             self.settle(master)
             self.assertIn(b"3/3", self.footer(master))
+
+    def test_preview_tab(self):
+        (self.root / "beta.txt").write_text("first line\n\tindented\n")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"Permissions")
+            os.write(master, TAB)
+            self.read_until(master, b"alpha_dir/")
+            self.wait_absent(master, b"Permissions")
+            screen = self.screens[master].text()
+            self.assertRegex(screen, rb"Info +Preview")
+            self.assertRegex(screen, rb"\n +beta.txt\n")
+            self.assertNotIn(b"Permissions", screen)
+            os.write(master, DOWN + RIGHT + b"j")
+            self.read_until(master, b"alpha_dir/gamma.py")
+            self.read_until(master, b"(empty file)")
+            os.write(master, b"j")
+            rows = self.read_until(master, b"indented").splitlines()
+            first = next(i for i, row in enumerate(rows) if b"first line" in rows[i])
+            # The tab is expanded to the next four-column stop.
+            self.assertEqual(rows[first + 1].index(b"indented"), rows[first].index(b"first line") + 4)
+            os.write(master, TAB)
+            self.read_until(master, b"Permissions")
+            self.wait_absent(master, b"first line")
+
+    def test_binary_preview(self):
+        (self.root / "beta.txt").write_bytes(b"\x7fELF\x02\x01\x01\x00" + bytes(56))
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"00000000  7f 45 4c 46")
+
+    def test_configured_panel_key(self):
+        self.write_config('[keybindings]\nswitch_panel = "p"\n')
+        with self.session() as (master, _, _):
+            self.read_until(master, b"Permissions")
+            os.write(master, TAB)
+            self.settle(master)
+            self.assertIn(b"Permissions", self.screens[master].text())
+            os.write(master, b"p")
+            self.read_until(master, b"alpha_dir/")
 
     def test_info_panel_needs_80_columns(self):
         with self.session() as (master, slave, process):
