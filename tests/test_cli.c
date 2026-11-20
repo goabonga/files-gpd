@@ -20,6 +20,7 @@ static int failures;
 
 typedef struct run {
 	int status;
+	const char *root;
 	char out[4096], err[4096];
 } run;
 
@@ -46,7 +47,7 @@ static run cli(int argc, const char *const *args)
 	for (int i = 0; i < argc; i++)
 		argv[i] = (char *)args[i];
 	argv[argc] = NULL;
-	r.status = files_cli(argc, argv, out, err);
+	r.status = files_cli(argc, argv, out, err, &r.root);
 	slurp(out, r.out, sizeof(r.out));
 	slurp(err, r.err, sizeof(r.err));
 	return r;
