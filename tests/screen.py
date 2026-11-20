@@ -55,8 +55,9 @@ class Screen:
                             if (mode == 0 and cell >= (self.row, self.col)) or (mode == 1 and cell <= (self.row, self.col)):
                                 del self.cells[cell]
                 elif key == "K":
+                    mode = values[0] if values else 0
                     for cell in list(self.cells):
-                        if cell[0] == self.row and cell[1] >= self.col:
+                        if cell[0] == self.row and (mode == 2 or (cell[1] >= self.col if mode == 0 else cell[1] <= self.col)):
                             del self.cells[cell]
                 elif key in ("P", "@"):
                     previous = dict(self.cells)
