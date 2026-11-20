@@ -148,6 +148,7 @@ class FilesTests(unittest.TestCase):
             self.assertIn(b"alpha_dir", screen)
             self.assertNotIn(b"gamma.py", screen)
             self.read_until(master, b"~/project")
+            self.read_until(master, b"1/3")
             self.assertIn(b"1/3", self.footer(master))
 
     def test_navigate_and_expand(self):
@@ -160,6 +161,7 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"gamma.py")
             os.write(master, b"j")
             self.read_until(master, b"alpha_dir/gamma.py")
+            self.read_until(master, b"3/4")
             self.assertIn(b"3/4", self.footer(master))
 
     def test_folder_argument(self):
