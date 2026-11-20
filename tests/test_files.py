@@ -19,6 +19,7 @@ import termios
 import time
 import tomllib
 import unittest
+import zlib
 import zipfile
 from pathlib import Path
 
@@ -270,6 +271,33 @@ class FilesTests(unittest.TestCase):
                     os.write(master, b"jj" + TAB)
                     screen = self.read_until(master, b"docs/")
                     self.assertRegex(screen, rb"\n +[0-9]+ entr(y|ies)\n")
+
+    @staticmethod
+    def png(width, height, rgb):
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+        header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+    def test_image_preview(self):
+        (self.root / "beta.txt").unlink()
+        (self.root / "beta.png").write_bytes(self.png(16, 8, (255, 0, 0)))
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.png")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"png image, 16x8")
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+    def test_video_preview(self):
+        (self.root / "beta.txt").unlink()
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=10",
+                        "-t", "2", "-c:v", "mpeg4", str(self.root / "beta.mp4")], check=True)
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.mp4")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"Duration 00:00:02")
+            self.read_until(master, b"Video mpeg4 64x48, 10.00 fps")
 
     def test_configured_panel_key(self):
         self.write_config('[keybindings]\nswitch_panel = "p"\n')
