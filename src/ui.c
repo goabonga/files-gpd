@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "files.h"
+#include "help.h"
 
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
@@ -21,6 +22,8 @@
 
 typedef struct files_view {
 	files_config config;
+	files_help help;
+	bool help_visible;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
 	char message[256]; /* the last tree error, until the next key */
@@ -75,7 +78,7 @@ static void draw_tree(files_view *v)
 	if (scrolling)
 		width--;
 	ctui_scrollbar_place(&v->scrollbar, 1, width, scrolling ? rows : 0);
-	ctui_tree_draw(&v->tree, 1, 0, width, rows, true);
+	ctui_tree_draw(&v->tree, 1, 0, width, rows, !v->help_visible);
 	if (scrolling)
 		ctui_scrollbar_draw(&v->scrollbar, false);
 }
@@ -105,6 +108,8 @@ static void draw(files_view *v)
 	const ctui_segment right[] = {{position, CTUI_TONE_DARK, false}};
 	if (LINES > 1)
 		ctui_statusbar_draw(LINES - 1, left, 2, right, 1);
+	if (v->help_visible)
+		ctui_helpview_draw(&v->help.view);
 	ctui_style_end();
 	refresh();
 }
@@ -114,8 +119,20 @@ static bool handle(files_view *v, int key)
 {
 	files_action action = files_config_action(&v->config, key);
 
+	if (v->help_visible) {
+		if (action == FILES_ACT_HELP ||
+		    ctui_helpview_key(&v->help.view, key, LINES, COLS) !=
+			CTUI_DIALOG_OPEN)
+			v->help_visible = false;
+		return true;
+	}
 	if (action == FILES_ACT_QUIT)
 		return false;
+	if (action == FILES_ACT_HELP) {
+		files_help_init(&v->help, &v->config);
+		v->help_visible = true;
+		return true;
+	}
 	if (action == FILES_ACT_COUNT || !tree_keys[action])
 		return true;
 	int rows = tree_rows();
@@ -173,6 +190,7 @@ int files_run(const char *root)
 	int status = 1;
 	if (ready) {
 		curs_set(0);
+		set_escdelay(25);
 		files_config_apply(&v->config);
 		ctui_terminal_register_keys();
 		status = loop(v);

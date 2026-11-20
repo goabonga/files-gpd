@@ -36,8 +36,8 @@ int files_cli(int argc, char **argv, FILE *out, FILE *err, const char **root)
 	    (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
 		fputs(usage, out);
 		fputs("\nBrowse a folder (default: the current one) in a "
-		      "terminal file tree.\nDefaults: q or Ctrl+Q "
-		      "quits.\n",
+		      "terminal file tree.\nDefaults: F1 or ? shows the "
+		      "shortcuts; q or Ctrl+Q quits.\n",
 		      out);
 		return 0;
 	}
