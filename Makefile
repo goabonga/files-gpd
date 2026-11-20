@@ -12,8 +12,10 @@ JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
 JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
 MAGIC_CFLAGS = $(shell $(PKG_CONFIG) --cflags libmagic)
 MAGIC_LIBS = $(shell $(PKG_CONFIG) --libs libmagic)
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS)
+ARCHIVE_CFLAGS = $(shell $(PKG_CONFIG) --cflags libarchive)
+ARCHIVE_LIBS = $(shell $(PKG_CONFIG) --libs libarchive)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
 CXXFLAGS ?= -O2

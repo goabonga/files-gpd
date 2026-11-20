@@ -2,6 +2,8 @@
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
 #include "preview.h"
+#include "archive_list.h"
+#include "info.h"
 #include "mime.h"
 
 #include <ctui/text.h>
@@ -129,6 +131,64 @@ static void hex_dump(builder *p, const unsigned char *data, size_t size)
 	}
 }
 
+typedef struct archive_state {
+	char **lines;
+	size_t count;
+} archive_state;
+
+static void archive_entry_line(void *context, const char *path, int64_t size,
+			       bool folder)
+{
+	archive_state *state = context;
+	char text[CTUI_TEXT_MAX], human[32] = "";
+	size_t length = strlen(path);
+
+	if (!folder && size >= 0)
+		files_info_size(human, sizeof(human), (uint64_t)size);
+	snprintf(text, sizeof(text), "%10s  %s%s", human, path,
+		 folder && length && path[length - 1] != '/' ? "/" : "");
+	state->lines[state->count] = strdup(text);
+	if (state->lines[state->count])
+		state->count++;
+}
+
+/* The entries of the archive in fd, under a title; false when it holds
+ * none. */
+static bool archive_preview(builder *p, int fd)
+{
+	size_t max = FILES_PREVIEW_LINES - 3;
+	archive_state state = {(char **)malloc(max * sizeof(char *)), 0};
+	const char *format = NULL;
+	char title[128];
+	bool more = false;
+
+	if (state.lines && lseek(fd, 0, SEEK_SET) == 0)
+		format = files_archive_list(fd, max, archive_entry_line, &state,
+					    &more);
+	if (format) {
+		if (line(p)) {
+			span(p, CTUI_PAIR_HEADING, format);
+			p->out->doc.spans[p->out->doc.span_count - 1].attrs =
+			    CTUI_RT_BOLD;
+		}
+		snprintf(title, sizeof(title), "%zu%s %s", state.count,
+			 more ? "+" : "",
+			 state.count == 1 ? "entry" : "entries");
+		if (line(p))
+			span(p, CTUI_PAIR_MUTED, title);
+		for (size_t i = 0; i < state.count; i++)
+			add(p, state.lines[i]);
+		if (!state.count)
+			add(p, "(empty archive)");
+		if (more)
+			add(p, "...");
+	}
+	for (size_t i = 0; i < state.count; i++)
+		free(state.lines[i]);
+	free((void *)state.lines);
+	return format != NULL;
+}
+
 static void file_preview(builder *p, const char *path)
 {
 	unsigned char data[FILES_PREVIEW_BYTES];
@@ -150,15 +210,18 @@ static void file_preview(builder *p, const char *path)
 		(got < 0 && errno == EINTR)))
 		if (got > 0)
 			size += (size_t)got;
-	close(fd);
 	if (!size) {
+		close(fd);
 		add(p, "(empty file)");
 		return;
 	}
 	if (binary(data, size)) {
-		hex_dump(p, data, size);
+		if (!archive_preview(p, fd))
+			hex_dump(p, data, size);
+		close(fd);
 		return;
 	}
+	close(fd);
 	const char *text = (const char *)data, *end = text + size;
 	while (text < end && !full(p)) {
 		const char *eol = memchr(text, '\n', (size_t)(end - text));
