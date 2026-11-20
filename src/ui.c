@@ -39,7 +39,10 @@ typedef struct files_view {
 	ctui_tabpanel tabs;
 	ctui_panel panels[PANEL_COUNT];
 	char panel_path[4096]; /* the entry in the panels, empty to reread it */
-	char message[256];     /* the last tree error, until the next key */
+	char scrolled[4096];   /* the entry top[] belongs to */
+	size_t top[PANEL_COUNT];
+	ctui_scrollbar panel_bar;
+	char message[256]; /* the last tree error, until the next key */
 } files_view;
 
 /* The ctui tree key performing each navigation action. */
@@ -107,26 +110,51 @@ static void draw_tree(files_view *v)
 		ctui_scrollbar_draw(&v->scrollbar, false);
 }
 
+static int panel_rows(void)
+{
+	return tree_rows() - CTUI_TABPANEL_ROWS;
+}
+
 static void draw_panel(files_view *v)
 {
-	int rows = tree_rows() - CTUI_TABPANEL_ROWS, width = panel_width();
-	int x = COLS - width;
+	int rows = panel_rows(), width = panel_width(), x = COLS - width;
 	const char *path = v->tree.entries[v->tree.selected].path;
+	size_t *top = &v->top[v->tabs.selected];
 	const ctui_panel *panel = &v->panels[v->tabs.selected];
 	ctui_panel_layout layout;
 
-	if (rows < 1 || width < 1)
+	if (rows < 1 || width < 2)
 		return;
+	if (strcmp(path, v->scrolled) != 0) {
+		memset(v->top, 0, sizeof(v->top));
+		snprintf(v->scrolled, sizeof(v->scrolled), "%s", path);
+	}
+	/* The last column is kept for the scrollbar. */
 	if (strcmp(path, v->panel_path) != 0) {
 		files_info_build(&v->panels[PANEL_INFO], path);
-		files_preview_build(&v->panels[PANEL_PREVIEW], path, width,
-				    (size_t)rows, ctui_theme_unicode());
+		files_preview_build(&v->panels[PANEL_PREVIEW], path, width - 1,
+				    FILES_PREVIEW_LINES, ctui_theme_unicode());
 		snprintf(v->panel_path, sizeof(v->panel_path), "%s", path);
 	}
 	ctui_tabpanel_draw(&v->tabs, 1, x, width, false);
-	ctui_panel_arrange(panel, width, false, &layout);
-	ctui_panel_draw(panel, &layout, 1 + CTUI_TABPANEL_ROWS, x, rows, 0);
+	ctui_panel_arrange(panel, width - 1, false, &layout);
+	size_t last =
+	    layout.rows > (size_t)rows ? layout.rows - (size_t)rows : 0;
+	if (*top > last)
+		*top = last;
+	ctui_panel_draw(panel, &layout, 1 + CTUI_TABPANEL_ROWS, x, rows, *top);
+	ctui_scrollbar_set(&v->panel_bar, layout.rows, (size_t)rows, *top);
+	ctui_scrollbar_place(&v->panel_bar, 1 + CTUI_TABPANEL_ROWS, COLS - 1,
+			     last ? rows : 0);
+	if (last)
+		ctui_scrollbar_draw(&v->panel_bar, false);
 	ctui_panel_layout_free(&layout);
+}
+
+/* Half a page of the panel, at least one row. */
+static size_t scroll_step(void)
+{
+	return panel_rows() > 3 ? (size_t)panel_rows() / 2 : 1;
 }
 
 static void draw(files_view *v)
@@ -178,6 +206,14 @@ static bool handle(files_view *v, int key)
 	if (action == FILES_ACT_SWITCH_PANEL) {
 		ctui_tabpanel_select(&v->tabs,
 				     (v->tabs.selected + 1) % PANEL_COUNT);
+		return true;
+	}
+	if (action == FILES_ACT_SCROLL_DOWN || action == FILES_ACT_SCROLL_UP) {
+		size_t *top = &v->top[v->tabs.selected], step = scroll_step();
+		if (action == FILES_ACT_SCROLL_DOWN)
+			*top += step; /* clamped when drawn */
+		else
+			*top = *top > step ? *top - step : 0;
 		return true;
 	}
 	if (action == FILES_ACT_HELP) {

@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #define FILES_PREVIEW_BYTES 16384 /* read from the start of a file */
+#define FILES_PREVIEW_LINES 4096  /* kept for scrolling */
 
 /*
  * Replaces the content of panel with at most lines lines, each fitting in
