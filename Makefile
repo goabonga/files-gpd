@@ -10,8 +10,10 @@ CTUI_CFLAGS = $(shell $(PKG_CONFIG) --cflags "ctui >= 0.2.0")
 CTUI_LIBS = $(shell $(PKG_CONFIG) --libs "ctui >= 0.2.0")
 JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
 JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS)
+MAGIC_CFLAGS = $(shell $(PKG_CONFIG) --cflags libmagic)
+MAGIC_LIBS = $(shell $(PKG_CONFIG) --libs libmagic)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
 CXXFLAGS ?= -O2

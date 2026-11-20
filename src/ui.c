@@ -4,6 +4,8 @@
 #include "config.h"
 #include "files.h"
 #include "help.h"
+#include "info.h"
+#include "mime.h"
 
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
@@ -19,6 +21,8 @@
 
 #define BRAND_UNICODE "\xef\x81\xbc" /* the open folder of the ctui tree */
 #define BRAND_ASCII "[F]"
+#define INFO_WIDTH 40
+#define INFO_MIN_COLUMNS 80 /* narrower terminals show the tree alone */
 
 typedef struct files_view {
 	files_config config;
@@ -26,8 +30,10 @@ typedef struct files_view {
 	bool help_visible;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
-	bool tree_moved;   /* the rows of the tree left the selection */
-	char message[256]; /* the last tree error, until the next key */
+	bool tree_moved; /* the rows of the tree left the selection */
+	ctui_panel info;
+	char info_path[4096]; /* the entry shown in info, empty to reread it */
+	char message[256];    /* the last tree error, until the next key */
 } files_view;
 
 /* The ctui tree key performing each navigation action. */
@@ -66,9 +72,15 @@ static const char *selected_path(const ctui_tree *tree)
 	return path[root] == '/' ? path + root + 1 : path;
 }
 
+static int info_width(void)
+{
+	return COLS >= INFO_MIN_COLUMNS ? INFO_WIDTH : 0;
+}
+
 static void draw_tree(files_view *v)
 {
-	int rows = tree_rows(), width = COLS;
+	int rows = tree_rows(),
+	    width = COLS - (info_width() ? info_width() + 1 : 0);
 
 	if (rows < 1 || width < 1)
 		return;
@@ -89,6 +101,23 @@ static void draw_tree(files_view *v)
 		ctui_scrollbar_draw(&v->scrollbar, false);
 }
 
+static void draw_info(files_view *v)
+{
+	int rows = tree_rows(), width = info_width();
+	const char *path = v->tree.entries[v->tree.selected].path;
+	ctui_panel_layout layout;
+
+	if (rows < 1 || width < 1)
+		return;
+	if (strcmp(path, v->info_path) != 0) {
+		files_info_build(&v->info, path);
+		snprintf(v->info_path, sizeof(v->info_path), "%s", path);
+	}
+	ctui_panel_arrange(&v->info, width, false, &layout);
+	ctui_panel_draw(&v->info, &layout, 1, COLS - width, rows, 0);
+	ctui_panel_layout_free(&layout);
+}
+
 static void draw(files_view *v)
 {
 	const ctui_tree_entry *root = &v->tree.entries[0];
@@ -104,6 +133,7 @@ static void draw(files_view *v)
 	if (LINES > 0)
 		ctui_tabbar_draw(0, &bar);
 	draw_tree(v);
+	draw_info(v);
 	snprintf(position, sizeof(position), "%zu/%zu", v->tree.selected + 1,
 		 v->tree.count);
 	const ctui_segment left[] = {
@@ -182,7 +212,8 @@ static void scroll_tree(files_view *v)
 
 /* Applies the mouse events behind a KEY_MOUSE: a click on the close button
  * of the shortcuts closes them, a click on the tree selects or opens, and
- * its scrollbar scrolls it by a page or follows a drag of its thumb. */
+ * its scrollbar scrolls it by a page or follows a drag of its thumb; the
+ * panel beside it takes none. */
 static void mouse(files_view *v)
 {
 	MEVENT event;
@@ -208,7 +239,7 @@ static void mouse(files_view *v)
 		}
 		if (ctui_scrollbar_press(&v->scrollbar, event.y, event.x))
 			scroll_tree(v);
-		else
+		else if (event.x < COLS - (info_width() ? info_width() + 1 : 0))
 			click_tree(v, event.y);
 	}
 }
@@ -220,6 +251,7 @@ static int loop(files_view *v)
 		int key = getch();
 		if (key == ERR)
 			return 1;
+		v->info_path[0] = '\0';
 		if (key == KEY_RESIZE)
 			clearok(stdscr, true);
 		else if (key == KEY_MOUSE)
@@ -283,6 +315,8 @@ int files_run(const char *root)
 	endwin();
 	delscreen(screen);
 	ctui_tree_free(&v->tree);
+	ctui_panel_free(&v->info);
+	files_mime_close();
 	if (!ready)
 		fputs("files: cannot configure the terminal\n", stderr);
 	return status;
