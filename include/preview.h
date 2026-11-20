@@ -4,22 +4,33 @@
 #ifndef FILES_PREVIEW_H
 #define FILES_PREVIEW_H
 
-#include <ctui/panel.h>
+#include <ctui/richtext.h>
 #include <stdbool.h>
 #include <stddef.h>
 
 #define FILES_PREVIEW_BYTES 16384 /* read from the start of a file */
 #define FILES_PREVIEW_LINES 4096  /* kept for scrolling */
 
+/* A preview as ctui rich text: one line of spans per row. */
+typedef struct files_preview {
+	ctui_rt_doc doc;
+	char *text;
+	ctui_span *spans;
+	ctui_rt_line *lines;
+} files_preview;
+
+/* False when out of memory; the preview is then empty but usable. */
+bool files_preview_init(files_preview *preview);
+void files_preview_free(files_preview *preview);
+
 /*
- * Replaces the content of panel with at most lines lines, each fitting in
- * width columns, previewing path: the start of a regular file, as text or as
- * a hex dump when libmagic finds it binary, or the entries of a folder,
- * folders first. Anything else, links included, is not opened. unicode keeps
- * non-ASCII text as is; otherwise each such character becomes one ASCII
- * cell. The panel must be initialised.
+ * Replaces the preview with path: the start of a regular file, as text or
+ * as a hex dump fitting in width columns when libmagic finds it binary, or
+ * the entries of a folder, folders first. Anything else, links included,
+ * is not opened. unicode keeps non-ASCII text as is; otherwise each such
+ * character becomes one ASCII cell.
  */
-void files_preview_build(ctui_panel *panel, const char *path, int width,
-			 size_t lines, bool unicode);
+void files_preview_build(files_preview *preview, const char *path, int width,
+			 bool unicode);
 
 #endif /* FILES_PREVIEW_H */

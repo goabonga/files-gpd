@@ -15,38 +15,65 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define INDENT "  "
 #define TAB_WIDTH 4
-#define FOLDER_ENTRIES 4096 /* read at most, the rest is counted */
+#define FOLDER_ENTRIES 65536 /* sorted at most, the rest is counted */
+#define TEXT_CAP                                                               \
+	((size_t)4 * FILES_PREVIEW_BYTES + (size_t)64 * FILES_PREVIEW_LINES)
+#define SPAN_CAP ((size_t)8 * FILES_PREVIEW_LINES)
 
-typedef struct preview {
-	ctui_panel *panel;
-	int columns; /* for the text after the indent */
-	size_t lines, used;
+typedef struct builder {
+	files_preview *out;
+	int columns;
 	bool unicode;
-} preview;
+} builder;
 
-static bool full(const preview *p)
+static bool full(const builder *p)
 {
-	return p->used >= p->lines;
+	return p->out->doc.line_count >= p->out->doc.line_cap;
 }
 
-static void add(preview *p, const char *text)
+/* Starts a new line; false when there is no room left. */
+static bool line(builder *p)
 {
-	char clean[CTUI_TEXT_MAX - sizeof(INDENT)], line[CTUI_TEXT_MAX];
+	ctui_rt_doc *doc = &p->out->doc;
 
 	if (full(p))
+		return false;
+	doc->lines[doc->line_count++] =
+	    (ctui_rt_line){.first = doc->span_count, .count = 0};
+	return true;
+}
+
+/* Appends text to the current line in the colours of pair. */
+static void span(builder *p, int pair, const char *text)
+{
+	ctui_rt_doc *doc = &p->out->doc;
+	char clean[CTUI_TEXT_MAX];
+	size_t length;
+
+	if (!doc->line_count || doc->span_count == doc->span_cap || !*text)
 		return;
 	ctui_sanitize(clean, sizeof(clean), text, p->unicode);
-	clean[ctui_utf8_prefix_bytes(clean, (size_t)p->columns)] = '\0';
-	snprintf(line, sizeof(line), INDENT "%s", clean);
-	ctui_panel_add_line(p->panel, line);
-	p->used++;
+	length = strlen(clean);
+	if (doc->text_len + length > doc->text_cap)
+		return;
+	memcpy(doc->text + doc->text_len, clean, length);
+	doc->spans[doc->span_count++] = (ctui_span){
+	    .text = doc->text + doc->text_len, .len = length, .pair = pair};
+	doc->text_len += length;
+	doc->lines[doc->line_count - 1].count++;
+}
+
+/* A line of plain text. */
+static void add(builder *p, const char *text)
+{
+	if (line(p))
+		span(p, 0, text);
 }
 
 /* Copies the line [start, end) with the tabs expanded and the other control
  * characters shown as dots. */
-static void text_line(preview *p, const char *start, const char *end)
+static void text_line(builder *p, const char *start, const char *end)
 {
 	char line[CTUI_TEXT_MAX];
 	size_t n = 0, column = 0;
@@ -79,10 +106,10 @@ static bool binary(const unsigned char *data, size_t size)
 			: memchr(data, 0, size) != NULL;
 }
 
-static void hex_dump(preview *p, const unsigned char *data, size_t size)
+static void hex_dump(builder *p, const unsigned char *data, size_t size)
 {
-	/* "00000000  " then 3 columns and 1 character per byte, one space. */
-	size_t per_row = p->columns > 15 ? (size_t)(p->columns - 11) / 4 : 1;
+	/* "00000000 " then 3 columns and 1 character per byte, one space. */
+	size_t per_row = p->columns > 14 ? (size_t)(p->columns - 10) / 4 : 1;
 	char line[CTUI_TEXT_MAX];
 
 	per_row = per_row >= 16 ? 16 : per_row >= 4 ? per_row & ~(size_t)3 : 1;
@@ -102,7 +129,7 @@ static void hex_dump(preview *p, const unsigned char *data, size_t size)
 	}
 }
 
-static void file_preview(preview *p, const char *path)
+static void file_preview(builder *p, const char *path)
 {
 	unsigned char data[FILES_PREVIEW_BYTES];
 	struct stat st;
@@ -155,7 +182,7 @@ static int compare(const void *a, const void *b)
 	return order ? order : strcmp(x->text, y->text);
 }
 
-static void folder_preview(preview *p, const char *path)
+static void folder_preview(builder *p, const char *path)
 {
 	DIR *dir = opendir(path);
 	name *names;
@@ -198,7 +225,8 @@ static void folder_preview(preview *p, const char *path)
 		add(p, "(empty folder)");
 	for (size_t i = 0; i < count; i++) {
 		size_t left = count - i + more;
-		if (p->used + 1 == p->lines && left > 1) {
+		if (p->out->doc.line_count + 1 == p->out->doc.line_cap &&
+		    left > 1) {
 			snprintf(line, sizeof(line), "... %zu more", left);
 			add(p, line);
 		} else {
@@ -211,14 +239,38 @@ static void folder_preview(preview *p, const char *path)
 	free(names);
 }
 
-void files_preview_build(ctui_panel *panel, const char *path, int width,
-			 size_t lines, bool unicode)
+bool files_preview_init(files_preview *preview)
 {
-	preview p = {panel, width - (int)strlen(INDENT), lines, 0, unicode};
+	preview->text = malloc(TEXT_CAP);
+	preview->spans = malloc(SPAN_CAP * sizeof(*preview->spans));
+	preview->lines = malloc(FILES_PREVIEW_LINES * sizeof(*preview->lines));
+	bool ok = preview->text && preview->spans && preview->lines;
+	ctui_rt_doc_init(&preview->doc, preview->text, ok ? TEXT_CAP : 0,
+			 preview->spans, ok ? SPAN_CAP : 0, preview->lines,
+			 ok ? FILES_PREVIEW_LINES : 0);
+	return ok;
+}
+
+void files_preview_free(files_preview *preview)
+{
+	free(preview->text);
+	free(preview->spans);
+	free(preview->lines);
+	ctui_rt_doc_init(&preview->doc, NULL, 0, NULL, 0, NULL, 0);
+	preview->text = NULL;
+	preview->spans = NULL;
+	preview->lines = NULL;
+}
+
+void files_preview_build(files_preview *preview, const char *path, int width,
+			 bool unicode)
+{
+	builder p = {preview, width, unicode};
 	struct stat st;
 
-	ctui_panel_free(panel);
-	if (lines == 0 || p.columns < 1)
+	preview->doc.span_count = preview->doc.line_count = 0;
+	preview->doc.text_len = 0;
+	if (width < 1)
 		return;
 	if (lstat(path, &st) != 0)
 		add(&p, strerror(errno));

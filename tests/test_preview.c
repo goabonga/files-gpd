@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 static char root[] = "/tmp/files-preview-XXXXXX";
+static files_preview preview;
 
 static void make_path(char *buf, size_t cap, const char *name)
 {
@@ -19,7 +20,7 @@ static void make_path(char *buf, size_t cap, const char *name)
 
 static void write_file(const char *name, const void *data, size_t size)
 {
-	char path[128];
+	char path[160];
 	FILE *f;
 
 	make_path(path, sizeof(path), name);
@@ -31,25 +32,26 @@ static void write_file(const char *name, const void *data, size_t size)
 	fclose(f);
 }
 
-/* Builds the preview of name and returns its lines (count in *n). */
-static ctui_panel panel;
-static const ctui_panel_line *preview_of(const char *name, int width,
-					 size_t lines, bool unicode, size_t *n)
+/* Builds the preview of name and returns its number of lines. */
+static size_t preview_of(const char *name, int width, bool unicode)
 {
-	char path[128];
+	char path[160];
 
 	make_path(path, sizeof(path), name);
-	files_preview_build(&panel, path, width, lines, unicode);
-	*n = panel.count;
-	return panel.lines;
+	files_preview_build(&preview, path, width, unicode);
+	return preview.doc.line_count;
 }
 
-static bool line_is(const ctui_panel_line *line, const char *text)
+static bool line_is(size_t row, const char *text)
 {
-	if (line && strcmp(line->text, text) == 0)
+	char out[1024] = "";
+
+	if (ctui_rt_row_text(&preview.doc, 1000, false, row, out,
+			     sizeof(out)) &&
+	    strcmp(out, text) == 0)
 		return true;
-	fprintf(stderr, "  expected \"%s\", got \"%s\"\n", text,
-		line ? line->text : "(none)");
+	fprintf(stderr, "  line %zu: expected \"%s\", got \"%s\"\n", row, text,
+		out);
 	return false;
 }
 
@@ -57,42 +59,32 @@ static void test_text(void)
 {
 	static const char text[] =
 	    "a\tb\r\nctrl\x1bx\n\n12345678901234567890\nlast";
-	const ctui_panel_line *l;
-	size_t n;
 
 	write_file("text.c", text, sizeof(text) - 1);
-	l = preview_of("text.c", 12, 10, true, &n);
-	CHECK(n == 5);
-	CHECK(line_is(&l[0], "  a   b"));
-	CHECK(line_is(&l[1], "  ctrl.x"));
-	CHECK(line_is(&l[2], "  "));
-	CHECK(line_is(&l[3], "  1234567890"));
-	CHECK(line_is(&l[4], "  last"));
-	l = preview_of("text.c", 12, 2, true, &n);
-	CHECK(n == 2 && line_is(&l[1], "  ctrl.x"));
+	CHECK(preview_of("text.c", 12, true) == 5);
+	CHECK(line_is(0, "a   b"));
+	CHECK(line_is(1, "ctrl.x"));
+	CHECK(line_is(2, ""));
+	CHECK(line_is(3, "12345678901234567890"));
+	CHECK(line_is(4, "last"));
 }
 
 static void test_unicode(void)
 {
 	static const char text[] = "caf\xc3\xa9 \xff!\n";
-	const ctui_panel_line *l;
-	size_t n;
 
 	write_file("utf8.txt", text, sizeof(text) - 1);
-	l = preview_of("utf8.txt", 40, 5, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  caf\xc3\xa9 ?!"));
-	l = preview_of("utf8.txt", 40, 5, false, &n);
-	CHECK(n == 1 && strlen(l[0].text) == strlen("  cafe ?!"));
+	CHECK(preview_of("utf8.txt", 40, true) == 1);
+	CHECK(line_is(0, "caf\xc3\xa9 ?!"));
+	CHECK(preview_of("utf8.txt", 40, false) == 1);
+	CHECK(preview.doc.text_len == strlen("cafe ?!"));
 }
 
 static void test_empty_file(void)
 {
-	const ctui_panel_line *l;
-	size_t n;
-
 	write_file("empty", "", 0);
-	l = preview_of("empty", 40, 5, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  (empty file)"));
+	CHECK(preview_of("empty", 40, true) == 1);
+	CHECK(line_is(0, "(empty file)"));
 }
 
 static void test_binary(void)
@@ -100,30 +92,24 @@ static void test_binary(void)
 	static const unsigned char data[] = {0x7f, 'E', 'L', 'F', 2,   1, 1,
 					     0,	   0,	0,   0,	  0,   0, 0,
 					     0,	   0,	3,   0,	  '>', 0};
-	const ctui_panel_line *l;
-	size_t n;
+	char row[256] = "";
 
 	write_file("program", data, sizeof(data));
-	l = preview_of("program", 40, 10, true, &n);
-	CHECK(n == 5);
-	CHECK(line_is(&l[0], "  00000000  7f 45 4c 46 .ELF"));
-	CHECK(line_is(&l[4], "  00000010  03 00 3e 00 ..>."));
-	l = preview_of("program", 79, 10, true, &n);
-	CHECK(n == 2);
+	CHECK(preview_of("program", 38, true) == 5);
+	CHECK(line_is(0, "00000000  7f 45 4c 46 .ELF"));
+	CHECK(line_is(4, "00000010  03 00 3e 00 ..>."));
+	CHECK(preview_of("program", 77, true) == 2);
 	/* 16 bytes a row: the missing ones leave their three columns blank. */
-	CHECK(n == 2 && strlen(l[1].text) == 2 + 9 + 16 * 3 + 1 + 4);
-	CHECK(n == 2 &&
-	      strncmp(l[1].text, "  00000010  03 00 3e 00   ", 26) == 0);
-	CHECK(n == 2 &&
-	      strcmp(l[1].text + strlen(l[1].text) - 5, " ..>.") == 0);
+	CHECK(ctui_rt_row_text(&preview.doc, 1000, false, 1, row, sizeof(row)));
+	CHECK(strlen(row) == 9 + 16 * 3 + 1 + 4);
+	CHECK(strncmp(row, "00000010  03 00 3e 00   ", 24) == 0);
+	CHECK(strcmp(row + strlen(row) - 5, " ..>.") == 0);
 }
 
 static void test_folder(void)
 {
 	static const char *const files[] = {"b.txt", "A.txt", "c.txt"};
-	char path[128];
-	const ctui_panel_line *l;
-	size_t n;
+	char path[160];
 
 	make_path(path, sizeof(path), "folder");
 	mkdir(path, 0700);
@@ -134,53 +120,63 @@ static void test_folder(void)
 		snprintf(name, sizeof(name), "folder/%s", files[i]);
 		write_file(name, "", 0);
 	}
-	l = preview_of("folder", 40, 10, true, &n);
-	CHECK(n == 4);
-	CHECK(line_is(&l[0], "  zeta/"));
-	CHECK(line_is(&l[1], "  A.txt"));
-	CHECK(line_is(&l[2], "  b.txt"));
-	CHECK(line_is(&l[3], "  c.txt"));
-	l = preview_of("folder", 40, 2, true, &n);
-	CHECK(n == 2);
-	CHECK(line_is(&l[0], "  zeta/"));
-	CHECK(line_is(&l[1], "  ... 3 more"));
-	make_path(path, sizeof(path), "folder/zeta");
-	l = preview_of("folder/zeta", 40, 3, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  (empty folder)"));
+	CHECK(preview_of("folder", 40, true) == 4);
+	CHECK(line_is(0, "zeta/"));
+	CHECK(line_is(1, "A.txt"));
+	CHECK(line_is(2, "b.txt"));
+	CHECK(line_is(3, "c.txt"));
+	CHECK(preview_of("folder/zeta", 40, true) == 1);
+	CHECK(line_is(0, "(empty folder)"));
+}
+
+static void test_long_folder(void)
+{
+	char path[160], name[64];
+	size_t total = FILES_PREVIEW_LINES + 10;
+
+	make_path(path, sizeof(path), "many");
+	mkdir(path, 0700);
+	for (size_t i = 0; i < total; i++) {
+		snprintf(name, sizeof(name), "many/%05zu", i);
+		write_file(name, "", 0);
+	}
+	CHECK(preview_of("many", 40, true) == FILES_PREVIEW_LINES);
+	CHECK(line_is(0, "00000"));
+	snprintf(name, sizeof(name), "... %zu more",
+		 total - FILES_PREVIEW_LINES + 1);
+	CHECK(line_is(FILES_PREVIEW_LINES - 1, name));
+	for (size_t i = 0; i < total; i++) {
+		snprintf(name, sizeof(name), "many/%05zu", i);
+		make_path(path, sizeof(path), name);
+		unlink(path);
+	}
+	make_path(path, sizeof(path), "many");
+	rmdir(path);
 }
 
 static void test_nothing_to_open(void)
 {
-	char path[128];
-	const ctui_panel_line *l;
-	size_t n;
+	char path[160];
 
 	make_path(path, sizeof(path), "pipe");
 	CHECK(mkfifo(path, 0600) == 0);
-	l = preview_of("pipe", 40, 5, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  (no preview)"));
+	CHECK(preview_of("pipe", 40, true) == 1 && line_is(0, "(no preview)"));
 	make_path(path, sizeof(path), "link");
 	CHECK(symlink("text.c", path) == 0);
-	l = preview_of("link", 40, 5, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  (no preview)"));
-	l = preview_of("missing", 40, 5, true, &n);
-	CHECK(n == 1 && strstr(l[0].text, "No such file"));
-	preview_of("text.c", 40, 0, true, &n);
-	CHECK(n == 0);
-	preview_of("text.c", 2, 5, true, &n);
-	CHECK(n == 0);
+	CHECK(preview_of("link", 40, true) == 1 && line_is(0, "(no preview)"));
+	CHECK(preview_of("missing", 40, true) == 1);
+	CHECK(line_is(0, "No such file or directory"));
+	CHECK(preview_of("text.c", 0, true) == 0);
 }
 
 static void test_libmagic_decides(void)
 {
 	/* Mostly control characters but no NUL: text for libmagic. */
 	static const char text[] = "\x1b[1mbold\x1b[0m\n";
-	const ctui_panel_line *l;
-	size_t n;
 
 	write_file("escapes", text, sizeof(text) - 1);
-	l = preview_of("escapes", 40, 5, true, &n);
-	CHECK(n == 1 && line_is(&l[0], "  .[1mbold.[0m"));
+	CHECK(preview_of("escapes", 40, true) == 1);
+	CHECK(line_is(0, ".[1mbold.[0m"));
 }
 
 static void cleanup(void)
@@ -188,7 +184,7 @@ static void cleanup(void)
 	static const char *const names[] = {
 	    "text.c",	    "utf8.txt",	    "empty", "program", "folder/b.txt",
 	    "folder/A.txt", "folder/c.txt", "pipe",  "link",	"escapes"};
-	char path[128];
+	char path[160];
 
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		make_path(path, sizeof(path), names[i]);
@@ -203,17 +199,17 @@ static void cleanup(void)
 
 int main(void)
 {
-	if (!mkdtemp(root))
+	if (!mkdtemp(root) || !files_preview_init(&preview))
 		return 1;
-	ctui_panel_init(&panel);
 	test_text();
 	test_unicode();
 	test_empty_file();
 	test_binary();
 	test_folder();
+	test_long_folder();
 	test_nothing_to_open();
 	test_libmagic_decides();
-	ctui_panel_free(&panel);
+	files_preview_free(&preview);
 	files_mime_close();
 	cleanup();
 	return check_report();
