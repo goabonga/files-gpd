@@ -2,3 +2,4 @@
 /dist/
 *.o
 *.d
+__pycache__/
