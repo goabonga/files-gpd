@@ -4,6 +4,7 @@
 #include "files.h"
 
 #include <stdio.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -77,10 +78,40 @@ static void test_invalid_arguments(void)
 	CHECK(strncmp(r.err, "Usage: files", 12) == 0);
 }
 
+static void test_interface_root(void)
+{
+	const char *none[] = {"files"};
+	const char *folder[] = {"files", "some/folder"};
+	run r = cli(1, none);
+
+	CHECK(r.status == -1);
+	CHECK(r.root == NULL);
+	CHECK(r.out[0] == '\0' && r.err[0] == '\0');
+	r = cli(2, folder);
+	CHECK(r.status == -1);
+	CHECK(r.root && strcmp(r.root, "some/folder") == 0);
+}
+
+static void test_help(void)
+{
+	const char *options[] = {"--help", "-h"};
+
+	for (size_t i = 0; i < 2; i++) {
+		const char *args[] = {"files", options[i]};
+		run r = cli(2, args);
+		CHECK(r.status == 0);
+		CHECK(strncmp(r.out, "Usage: files", 12) == 0);
+		CHECK(strstr(r.out, "Ctrl+Q") != NULL);
+		CHECK(r.err[0] == '\0');
+	}
+}
+
 int main(void)
 {
 	test_version();
 	test_invalid_arguments();
+	test_interface_root();
+	test_help();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);
 		return 1;

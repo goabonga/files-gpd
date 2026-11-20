@@ -10,6 +10,7 @@ LDLIBS  += $(CTUI_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
 PREFIX  ?= /usr/local
+PYTHON  ?= python3
 SANITIZE ?= address,undefined
 SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
@@ -30,15 +31,32 @@ $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
-# Unit tests, built with the address and undefined behaviour sanitizers.
-# Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
-# Disable them with `make test SANITIZE=` where the platform rejects them.
-test: $(BUILD)/test_cli ## Run the unit tests.
-	$(BUILD)/test_cli
+# Unit and terminal tests, built with the address and undefined behaviour
+# sanitizers. Non-PIE keeps the executables outside the ASan shadow range on
+# hardened kernels. Disable them with `make test SANITIZE=` where the
+# platform rejects them.
+TEST_FLAGS = -g -fno-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all)
+TEST_LIB_OBJ := $(LIB_OBJ:$(BUILD)/%=$(BUILD)/test/%)
+UNIT_TESTS := $(patsubst tests/%.c,$(BUILD)/test/%,$(sort $(wildcard tests/test_*.c)))
 
-$(BUILD)/test_cli: tests/test_cli.c src/cli.c $(HEADERS) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c
+test: $(UNIT_TESTS) $(BUILD)/test/files ## Run the unit and terminal tests.
+	@for t in $(UNIT_TESTS); do echo "$$t"; $$t || exit 1; done
+	$(PYTHON) tests/test_files.py $(BUILD)/test/files
+
+$(BUILD)/test $(BUILD)/test/unit:
+	mkdir -p $@
+
+$(BUILD)/test/%.o: src/%.c $(HEADERS) | $(BUILD)/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_FLAGS) -c -o $@ $<
+
+$(BUILD)/test/unit/%.o: tests/%.c $(HEADERS) | $(BUILD)/test/unit
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_FLAGS) -c -o $@ $<
+
+$(BUILD)/test/files: $(BUILD)/test/main.o $(TEST_LIB_OBJ)
+	$(CC) $(CFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/test/test_%: $(BUILD)/test/unit/test_%.o $(TEST_LIB_OBJ)
+	$(CC) $(CFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
@@ -68,4 +86,5 @@ help: ## Show the targets and the build options.
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
 		'DESTDIR' 'Installation staging directory.' \
+		'PYTHON' 'Python 3 executable of the terminal tests (default: python3).' \
 		'SANITIZE' 'Test sanitizers (default: address,undefined; empty disables them).'

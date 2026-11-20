@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+"""Exercise the real CLI and ctui interface in a pseudo-terminal."""
+
+import contextlib
+import fcntl
+import os
+import pty
+import select
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+import unittest
+from pathlib import Path
+
+from screen import Screen
+
+BINARY = os.path.abspath(sys.argv.pop(1))
+POWERLINE = "".encode()
+FOLDER_ICON = "".encode()
+DOWN, RIGHT = b"\x1bOB", b"\x1bOC"
+
+
+class FilesTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name) / "project"
+        (self.root / "alpha_dir").mkdir(parents=True)
+        (self.root / "alpha_dir" / "gamma.py").write_text("")
+        (self.root / "beta.txt").write_text("")
+        self.screens = {}
+        self.output = {}
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def environment(self, **extra):
+        env = dict(os.environ, TERM="xterm-256color", LC_ALL="C", CTUI_ASCII="1",
+                   HOME=self.directory.name)
+        env.update(extra)
+        return {key: value for key, value in env.items() if value is not None}
+
+    def cli(self, *args):
+        return subprocess.run([BINARY, *args], capture_output=True, env=self.environment())
+
+    def observe(self, master, data):
+        self.screens.setdefault(master, Screen()).feed(data)
+        self.output[master] = self.output.get(master, b"") + data
+
+    def read_until(self, master, needle, raw=False):
+        deadline = time.monotonic() + 10
+
+        def visible():
+            return self.output.get(master, b"") if raw else self.screens[master].text()
+
+        while needle not in visible() and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                self.observe(master, os.read(master, 65536))
+        self.assertIn(needle, visible())
+        return visible()
+
+    def settle(self, master):
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline and select.select([master], [], [], 0.15)[0]:
+            self.observe(master, os.read(master, 65536))
+
+    def wait_absent(self, master, needle):
+        deadline = time.monotonic() + 10
+        while needle in self.screens[master].text() and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                self.observe(master, os.read(master, 65536))
+        self.assertNotIn(needle, self.screens[master].text())
+
+    def resize(self, slave, rows, columns):
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+
+    @contextlib.contextmanager
+    def session(self, *args, exit_key=b"q", **env):
+        master, slave = pty.openpty()
+        self.screens[master] = Screen()
+        self.resize(slave, 24, 80)
+        before = termios.tcgetattr(slave)
+        process = subprocess.Popen([BINARY, *args], cwd=self.root, stdin=slave, stdout=slave,
+                                   stderr=slave, env=self.environment(**env))
+        try:
+            yield master, slave, process
+            os.write(master, exit_key)
+            self.assertEqual(process.wait(timeout=10), 0)
+            self.assertEqual(termios.tcgetattr(slave), before)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(master)
+            os.close(slave)
+
+    def footer(self, master):
+        return self.screens[master].text().splitlines()[-1]
+
+    def test_version(self):
+        result = self.cli("--version")
+        self.assertRegex(result.stdout, rb"^\d+\.\d+\.\d+\n$")
+        self.assertEqual(result.stderr, b"")
+
+    def test_help(self):
+        for option in ("--help", "-h"):
+            with self.subTest(option=option):
+                result = self.cli(option)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn(b"Usage: files", result.stdout)
+                self.assertIn(b"Ctrl+Q", result.stdout)
+                self.assertEqual(result.stderr, b"")
+
+    def test_invalid_arguments(self):
+        for args in (["--unknown"], ["--version", "extra"], ["a", "b"]):
+            with self.subTest(args=args):
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"Usage: files", result.stderr)
+                self.assertEqual(result.stdout, b"")
+
+    def test_requires_terminal(self):
+        result = subprocess.run([BINARY], input=b"", capture_output=True, env=self.environment())
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"interactive terminal is required", result.stderr)
+
+    def test_not_a_folder(self):
+        master, slave = pty.openpty()
+        try:
+            process = subprocess.run([BINARY, str(self.root / "beta.txt")], stdin=slave,
+                                     stdout=slave, stderr=subprocess.PIPE, env=self.environment())
+        finally:
+            os.close(master)
+            os.close(slave)
+        self.assertEqual(process.returncode, 1)
+        self.assertIn(b"files: ", process.stderr)
+
+    def test_header_tree_and_footer(self):
+        with self.session() as (master, _, _):
+            screen = self.read_until(master, b"beta.txt")
+            self.assertIn(b"[F]", screen.splitlines()[0])
+            self.assertIn(b"project", screen.splitlines()[0])
+            self.assertIn(b"alpha_dir", screen)
+            self.assertNotIn(b"gamma.py", screen)
+            self.read_until(master, b"~/project")
+            self.assertIn(b"1/3", self.footer(master))
+
+    def test_navigate_and_expand(self):
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, DOWN)
+            self.read_until(master, b"2/3")
+            self.assertIn(b"alpha_dir", self.footer(master))
+            os.write(master, RIGHT)
+            self.read_until(master, b"gamma.py")
+            os.write(master, b"j")
+            self.read_until(master, b"alpha_dir/gamma.py")
+            self.assertIn(b"3/4", self.footer(master))
+
+    def test_folder_argument(self):
+        with self.session(str(self.root / "alpha_dir")) as (master, _, _):
+            self.read_until(master, b"gamma.py")
+            self.assertNotIn(b"beta.txt", self.screens[master].text())
+
+    def test_ctrl_q_quits(self):
+        with self.session(exit_key=b"\x11") as (master, _, _):
+            self.read_until(master, b"beta.txt")
+
+    def test_resize(self):
+        with self.session() as (master, slave, process):
+            self.read_until(master, b"beta.txt")
+            for rows, columns in ((1, 1), (3, 20), (30, 100)):
+                self.settle(master)
+                self.resize(slave, rows, columns)
+                os.kill(process.pid, signal.SIGWINCH)
+                self.settle(master)
+                self.assertIsNone(process.poll())
+            self.read_until(master, b"beta.txt")
+
+    def test_unicode_glyphs(self):
+        with self.session(LC_ALL="C.UTF-8", CTUI_ASCII=None) as (master, _, _):
+            self.read_until(master, POWERLINE, raw=True)
+            self.read_until(master, FOLDER_ICON, raw=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
