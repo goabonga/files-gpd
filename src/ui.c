@@ -6,10 +6,12 @@
 #include "help.h"
 #include "info.h"
 #include "mime.h"
+#include "preview.h"
 
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
+#include <ctui/tabpanel.h>
 #include <ctui/terminal.h>
 #include <ctui/theme.h>
 #include <ctui/tree.h>
@@ -21,8 +23,11 @@
 
 #define BRAND_UNICODE "\xef\x81\xbc" /* the open folder of the ctui tree */
 #define BRAND_ASCII "[F]"
-#define INFO_WIDTH 40
-#define INFO_MIN_COLUMNS 80 /* narrower terminals show the tree alone */
+#define PANEL_MIN_COLUMNS 80 /* narrower terminals show the tree alone */
+
+enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
+
+static const char *const panel_labels[PANEL_COUNT] = {"Info", "Preview"};
 
 typedef struct files_view {
 	files_config config;
@@ -31,9 +36,10 @@ typedef struct files_view {
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
 	bool tree_moved; /* the rows of the tree left the selection */
-	ctui_panel info;
-	char info_path[4096]; /* the entry shown in info, empty to reread it */
-	char message[256];    /* the last tree error, until the next key */
+	ctui_tabpanel tabs;
+	ctui_panel panels[PANEL_COUNT];
+	char panel_path[4096]; /* the entry in the panels, empty to reread it */
+	char message[256];     /* the last tree error, until the next key */
 } files_view;
 
 /* The ctui tree key performing each navigation action. */
@@ -72,15 +78,15 @@ static const char *selected_path(const ctui_tree *tree)
 	return path[root] == '/' ? path + root + 1 : path;
 }
 
-static int info_width(void)
+static int panel_width(void)
 {
-	return COLS >= INFO_MIN_COLUMNS ? INFO_WIDTH : 0;
+	return COLS >= PANEL_MIN_COLUMNS ? COLS / 2 : 0;
 }
 
 static void draw_tree(files_view *v)
 {
 	int rows = tree_rows(),
-	    width = COLS - (info_width() ? info_width() + 1 : 0);
+	    width = COLS - (panel_width() ? panel_width() + 1 : 0);
 
 	if (rows < 1 || width < 1)
 		return;
@@ -101,20 +107,25 @@ static void draw_tree(files_view *v)
 		ctui_scrollbar_draw(&v->scrollbar, false);
 }
 
-static void draw_info(files_view *v)
+static void draw_panel(files_view *v)
 {
-	int rows = tree_rows(), width = info_width();
+	int rows = tree_rows() - CTUI_TABPANEL_ROWS, width = panel_width();
+	int x = COLS - width;
 	const char *path = v->tree.entries[v->tree.selected].path;
+	const ctui_panel *panel = &v->panels[v->tabs.selected];
 	ctui_panel_layout layout;
 
 	if (rows < 1 || width < 1)
 		return;
-	if (strcmp(path, v->info_path) != 0) {
-		files_info_build(&v->info, path);
-		snprintf(v->info_path, sizeof(v->info_path), "%s", path);
+	if (strcmp(path, v->panel_path) != 0) {
+		files_info_build(&v->panels[PANEL_INFO], path);
+		files_preview_build(&v->panels[PANEL_PREVIEW], path, width,
+				    (size_t)rows, ctui_theme_unicode());
+		snprintf(v->panel_path, sizeof(v->panel_path), "%s", path);
 	}
-	ctui_panel_arrange(&v->info, width, false, &layout);
-	ctui_panel_draw(&v->info, &layout, 1, COLS - width, rows, 0);
+	ctui_tabpanel_draw(&v->tabs, 1, x, width, false);
+	ctui_panel_arrange(panel, width, false, &layout);
+	ctui_panel_draw(panel, &layout, 1 + CTUI_TABPANEL_ROWS, x, rows, 0);
 	ctui_panel_layout_free(&layout);
 }
 
@@ -133,7 +144,7 @@ static void draw(files_view *v)
 	if (LINES > 0)
 		ctui_tabbar_draw(0, &bar);
 	draw_tree(v);
-	draw_info(v);
+	draw_panel(v);
 	snprintf(position, sizeof(position), "%zu/%zu", v->tree.selected + 1,
 		 v->tree.count);
 	const ctui_segment left[] = {
@@ -164,6 +175,11 @@ static bool handle(files_view *v, int key)
 	}
 	if (action == FILES_ACT_QUIT)
 		return false;
+	if (action == FILES_ACT_SWITCH_PANEL) {
+		ctui_tabpanel_select(&v->tabs,
+				     (v->tabs.selected + 1) % PANEL_COUNT);
+		return true;
+	}
 	if (action == FILES_ACT_HELP) {
 		files_help_init(&v->help, &v->config);
 		v->help_visible = true;
@@ -239,7 +255,8 @@ static void mouse(files_view *v)
 		}
 		if (ctui_scrollbar_press(&v->scrollbar, event.y, event.x))
 			scroll_tree(v);
-		else if (event.x < COLS - (info_width() ? info_width() + 1 : 0))
+		else if (event.x <
+			 COLS - (panel_width() ? panel_width() + 1 : 0))
 			click_tree(v, event.y);
 	}
 }
@@ -251,7 +268,7 @@ static int loop(files_view *v)
 		int key = getch();
 		if (key == ERR)
 			return 1;
-		v->info_path[0] = '\0';
+		v->panel_path[0] = '\0';
 		if (key == KEY_RESIZE)
 			clearok(stdscr, true);
 		else if (key == KEY_MOUSE)
@@ -309,13 +326,15 @@ int files_run(const char *root)
 			      REPORT_MOUSE_POSITION,
 			  NULL);
 		drag_reports(true);
+		ctui_tabpanel_init(&v->tabs, panel_labels, PANEL_COUNT);
 		status = loop(v);
 		drag_reports(false);
 	}
 	endwin();
 	delscreen(screen);
 	ctui_tree_free(&v->tree);
-	ctui_panel_free(&v->info);
+	for (size_t i = 0; i < PANEL_COUNT; i++)
+		ctui_panel_free(&v->panels[i]);
 	files_mime_close();
 	if (!ready)
 		fputs("files: cannot configure the terminal\n", stderr);

@@ -28,7 +28,8 @@ static void test_groups(void)
 	CHECK(strcmp(h.view.title, "Keyboard shortcuts") == 0);
 	CHECK(strcmp(h.groups[0].title, "Navigation") == 0);
 	CHECK(strcmp(h.groups[1].title, "Folders") == 0);
-	CHECK(strcmp(h.groups[2].title, "General") == 0);
+	CHECK(strcmp(h.groups[2].title, "Panel") == 0);
+	CHECK(strcmp(h.groups[3].title, "General") == 0);
 	for (size_t g = 0; g < FILES_HELP_GROUPS; g++)
 		entries += h.groups[g].count;
 	CHECK(entries == FILES_ACT_COUNT + 1);

@@ -8,7 +8,7 @@
 
 #include <ctui/helpview.h>
 
-#define FILES_HELP_GROUPS 3
+#define FILES_HELP_GROUPS 4
 
 typedef struct files_help {
 	ctui_help_entry entries[FILES_ACT_COUNT + 1];

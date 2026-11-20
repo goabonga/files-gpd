@@ -1,0 +1,231 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Chris <goabonga@pm.me> */
+
+#include "preview.h"
+#include "mime.h"
+
+#include <ctui/text.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define INDENT "  "
+#define TAB_WIDTH 4
+#define FOLDER_ENTRIES 4096 /* read at most, the rest is counted */
+
+typedef struct preview {
+	ctui_panel *panel;
+	int columns; /* for the text after the indent */
+	size_t lines, used;
+	bool unicode;
+} preview;
+
+static bool full(const preview *p)
+{
+	return p->used >= p->lines;
+}
+
+static void add(preview *p, const char *text)
+{
+	char clean[CTUI_TEXT_MAX - sizeof(INDENT)], line[CTUI_TEXT_MAX];
+
+	if (full(p))
+		return;
+	ctui_sanitize(clean, sizeof(clean), text, p->unicode);
+	clean[ctui_utf8_prefix_bytes(clean, (size_t)p->columns)] = '\0';
+	snprintf(line, sizeof(line), INDENT "%s", clean);
+	ctui_panel_add_line(p->panel, line);
+	p->used++;
+}
+
+/* Copies the line [start, end) with the tabs expanded and the other control
+ * characters shown as dots. */
+static void text_line(preview *p, const char *start, const char *end)
+{
+	char line[CTUI_TEXT_MAX];
+	size_t n = 0, column = 0;
+
+	for (const char *c = start; c < end && n + TAB_WIDTH < sizeof(line);
+	     c++) {
+		unsigned char ch = (unsigned char)*c;
+		if (ch == '\t') {
+			do
+				line[n++] = ' ';
+			while (++column % TAB_WIDTH);
+		} else if (ch == '\r' && c + 1 == end) {
+			break;
+		} else {
+			line[n++] = ch < 32 || ch == 127 ? '.' : (char)ch;
+			if ((ch & 0xc0u) != 0x80u)
+				column++;
+		}
+	}
+	line[n] = '\0';
+	add(p, line);
+}
+
+/* libmagic decides; without its database, a NUL byte makes data binary. */
+static bool binary(const unsigned char *data, size_t size)
+{
+	const char *encoding = files_mime_encoding(data, size);
+
+	return encoding ? strcmp(encoding, "binary") == 0
+			: memchr(data, 0, size) != NULL;
+}
+
+static void hex_dump(preview *p, const unsigned char *data, size_t size)
+{
+	/* "00000000  " then 3 columns and 1 character per byte, one space. */
+	size_t per_row = p->columns > 15 ? (size_t)(p->columns - 11) / 4 : 1;
+	char line[CTUI_TEXT_MAX];
+
+	per_row = per_row >= 16 ? 16 : per_row >= 4 ? per_row & ~(size_t)3 : 1;
+	for (size_t at = 0; at < size && !full(p); at += per_row) {
+		int n = snprintf(line, sizeof(line), "%08zx ", at);
+		for (size_t i = 0; i < per_row; i++)
+			n += snprintf(line + n, sizeof(line) - (size_t)n,
+				      at + i < size ? " %02x" : "   ",
+				      at + i < size ? data[at + i] : 0);
+		n += snprintf(line + n, sizeof(line) - (size_t)n, " ");
+		for (size_t i = 0; i < per_row && at + i < size; i++)
+			line[n++] = data[at + i] >= 32 && data[at + i] < 127
+					? (char)data[at + i]
+					: '.';
+		line[n] = '\0';
+		add(p, line);
+	}
+}
+
+static void file_preview(preview *p, const char *path)
+{
+	unsigned char data[FILES_PREVIEW_BYTES];
+	struct stat st;
+	ssize_t got;
+	size_t size = 0;
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+
+	if (fd < 0) {
+		add(p, strerror(errno));
+		return;
+	}
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		return;
+	}
+	while (size < sizeof(data) &&
+	       ((got = read(fd, data + size, sizeof(data) - size)) > 0 ||
+		(got < 0 && errno == EINTR)))
+		if (got > 0)
+			size += (size_t)got;
+	close(fd);
+	if (!size) {
+		add(p, "(empty file)");
+		return;
+	}
+	if (binary(data, size)) {
+		hex_dump(p, data, size);
+		return;
+	}
+	const char *text = (const char *)data, *end = text + size;
+	while (text < end && !full(p)) {
+		const char *eol = memchr(text, '\n', (size_t)(end - text));
+		text_line(p, text, eol ? eol : end);
+		text = eol ? eol + 1 : end;
+	}
+}
+
+typedef struct name {
+	char *text;
+	bool folder;
+} name;
+
+static int compare(const void *a, const void *b)
+{
+	const name *x = a, *y = b;
+
+	if (x->folder != y->folder)
+		return x->folder ? -1 : 1;
+	int order = strcasecmp(x->text, y->text);
+	return order ? order : strcmp(x->text, y->text);
+}
+
+static void folder_preview(preview *p, const char *path)
+{
+	DIR *dir = opendir(path);
+	name *names;
+	size_t count = 0, more = 0;
+	const struct dirent *entry;
+	char line[CTUI_TEXT_MAX];
+
+	if (!dir) {
+		add(p, strerror(errno));
+		return;
+	}
+	names = malloc(FOLDER_ENTRIES * sizeof(*names));
+	int fd = dirfd(dir);
+	while (names) {
+		struct stat st;
+		entry = readdir(dir);
+		if (!entry)
+			break;
+		if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
+			continue;
+		if (count == FOLDER_ENTRIES) {
+			more++;
+			continue;
+		}
+		names[count].folder =
+		    fd >= 0 &&
+		    fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+		    S_ISDIR(st.st_mode);
+		names[count].text = strdup(entry->d_name);
+		if (names[count].text)
+			count++;
+	}
+	closedir(dir);
+	if (!names) {
+		add(p, strerror(ENOMEM));
+		return;
+	}
+	qsort(names, count, sizeof(*names), compare);
+	if (!count)
+		add(p, "(empty folder)");
+	for (size_t i = 0; i < count; i++) {
+		size_t left = count - i + more;
+		if (p->used + 1 == p->lines && left > 1) {
+			snprintf(line, sizeof(line), "... %zu more", left);
+			add(p, line);
+		} else {
+			snprintf(line, sizeof(line), "%s%s", names[i].text,
+				 names[i].folder ? "/" : "");
+			add(p, line);
+		}
+		free(names[i].text);
+	}
+	free(names);
+}
+
+void files_preview_build(ctui_panel *panel, const char *path, int width,
+			 size_t lines, bool unicode)
+{
+	preview p = {panel, width - (int)strlen(INDENT), lines, 0, unicode};
+	struct stat st;
+
+	ctui_panel_free(panel);
+	if (lines == 0 || p.columns < 1)
+		return;
+	if (lstat(path, &st) != 0)
+		add(&p, strerror(errno));
+	else if (S_ISDIR(st.st_mode))
+		folder_preview(&p, path);
+	else if (S_ISREG(st.st_mode))
+		file_preview(&p, path);
+	else
+		add(&p, "(no preview)");
+}

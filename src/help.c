@@ -4,7 +4,7 @@
 #include "help.h"
 
 static const char *const titles[FILES_HELP_GROUPS] = {"Navigation", "Folders",
-						      "General"};
+						      "Panel", "General"};
 
 static const struct {
 	files_action action;
@@ -19,8 +19,9 @@ static const struct {
     {FILES_ACT_LAST, 0, "Select the last entry"},
     {FILES_ACT_OPEN, 1, "Expand or collapse the selected folder"},
     {FILES_ACT_CLOSE, 1, "Collapse the folder or select its parent"},
-    {FILES_ACT_HELP, 2, "Show the shortcuts"},
-    {FILES_ACT_QUIT, 2, "Quit"},
+    {FILES_ACT_SWITCH_PANEL, 2, "Switch between the details and the preview"},
+    {FILES_ACT_HELP, 3, "Show the shortcuts"},
+    {FILES_ACT_QUIT, 3, "Quit"},
 };
 
 void files_help_init(files_help *help, const files_config *config)

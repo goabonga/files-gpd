@@ -29,6 +29,7 @@ static const action_spec actions[FILES_ACT_COUNT] = {
     [FILES_ACT_LAST] = {"last", {"End"}},
     [FILES_ACT_OPEN] = {"open", {"Enter", "Right", "l"}},
     [FILES_ACT_CLOSE] = {"close", {"Left", "h"}},
+    [FILES_ACT_SWITCH_PANEL] = {"switch_panel", {"Tab"}},
     [FILES_ACT_HELP] = {"help", {"F1", "?"}},
     [FILES_ACT_QUIT] = {"quit", {"q", "Ctrl+Q"}},
 };
