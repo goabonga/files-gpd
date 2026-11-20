@@ -263,7 +263,8 @@ class FilesTests(unittest.TestCase):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")
             os.write(master, F1)
-            screen = self.read_until(master, b"Keyboard shortcuts")
+            screen = self.read_until(master, b"Close the shortcuts")
+            self.assertIn(b"Keyboard shortcuts", screen)
             self.assertIn(b"Navigation", screen)
             self.assertIn(b"q / Ctrl+Q", screen)
             self.assertIn(b"Close the shortcuts", screen)
@@ -283,7 +284,7 @@ class FilesTests(unittest.TestCase):
             self.settle(master)
             self.assertNotIn(b"Keyboard shortcuts", self.screens[master].text())
             os.write(master, b"\x1bOQ")
-            screen = self.read_until(master, b"Keyboard shortcuts")
+            screen = self.read_until(master, b"Close the shortcuts")
             self.assertIn(b"F2", screen)
             os.write(master, b"\x1bOQ")
             self.wait_absent(master, b"Keyboard shortcuts")
