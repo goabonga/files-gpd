@@ -12,8 +12,8 @@ a status bar.
 
 A C11 compiler (gcc or clang), a C++11 compiler (g++ or clang++), GNU
 `make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic (from `file`),
-`libarchive` and [ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose
-installation must provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom
+`libarchive`, `ffmpeg` and [ctui](https://github.com/goabonga/ctui) >= 0.2.0,
+whose installation must provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom
 prefix). The terminal tests need Python 3.
 
 ## Build
@@ -49,7 +49,11 @@ holds two tabs about the selected entry:
 - **Preview**: the start of a file, as text, or as a hex dump when libmagic
   finds it binary; the entries of an archive read by libarchive (zip, tar
   and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes;
-  or the entries of a folder, folders first. Only regular
+  an image, or a frame taken at a tenth of a video, decoded by ffmpeg, with
+  its format, size, duration and streams; or the entries of a folder, folders
+  first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
+  it has them, and half blocks elsewhere, inside tmux for instance; ffmpeg
+  only ever reads them as local files. Only regular
   files are read, at most 16 KiB of them, so a pipe or a device never blocks
   the preview.
 
