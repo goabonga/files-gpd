@@ -11,10 +11,10 @@ a status bar.
 ## Requirements
 
 A C11 compiler (gcc or clang), a C++11 compiler (g++ or clang++), GNU
-`make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic (from `file`)
-and [ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose installation must
-provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom prefix). The terminal
-tests need Python 3.
+`make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic (from `file`),
+`libarchive` and [ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose
+installation must provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom
+prefix). The terminal tests need Python 3.
 
 ## Build
 
@@ -47,7 +47,9 @@ holds two tabs about the selected entry:
   symbolic link, its permissions and owner, and when it was last modified,
   accessed and changed.
 - **Preview**: the start of a file, as text, or as a hex dump when libmagic
-  finds it binary, or the entries of a folder, folders first. Only regular
+  finds it binary; the entries of an archive read by libarchive (zip, tar
+  and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes;
+  or the entries of a folder, folders first. Only regular
   files are read, at most 16 KiB of them, so a pipe or a device never blocks
   the preview.
 
