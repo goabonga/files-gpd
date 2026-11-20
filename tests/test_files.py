@@ -260,6 +260,27 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"p")
             self.read_until(master, b"alpha_dir/")
 
+    def test_scroll_the_preview(self):
+        (self.root / "beta.txt").write_text("".join(f"row {n:03}\n" for n in range(1, 201)))
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jj" + TAB)
+            screen = self.read_until(master, b"row 001")
+            self.assertNotIn(b"row 030", screen)
+            self.read_until(master, b"#")
+            os.write(master, b"\x04")
+            self.read_until(master, b"row 030")
+            self.wait_absent(master, b"row 001")
+            os.write(master, b"\x15")
+            self.read_until(master, b"row 001")
+            os.write(master, b"\x04" * 30)
+            self.read_until(master, b"row 200")
+            os.write(master, b"k")
+            self.read_until(master, b"gamma.py")
+            self.wait_absent(master, b"row 200")
+            os.write(master, b"j")
+            self.read_until(master, b"row 001")
+
     def test_info_panel_needs_80_columns(self):
         with self.session() as (master, slave, process):
             self.read_until(master, b"Permissions")

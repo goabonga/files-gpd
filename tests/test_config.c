@@ -50,6 +50,8 @@ static void test_defaults(void)
 	CHECK(files_config_action(&c, '\r') == FILES_ACT_OPEN);
 	CHECK(files_config_action(&c, KEY_ENTER) == FILES_ACT_OPEN);
 	CHECK(files_config_action(&c, '\t') == FILES_ACT_SWITCH_PANEL);
+	CHECK(files_config_action(&c, 4) == FILES_ACT_SCROLL_DOWN);
+	CHECK(files_config_action(&c, 21) == FILES_ACT_SCROLL_UP);
 	CHECK(files_config_action(&c, 'x') == FILES_ACT_COUNT);
 	CHECK(strcmp(c.bindings[FILES_ACT_QUIT].label, "q / Ctrl+Q") == 0);
 	CHECK(c.foreground == -1 && c.background == -1);
