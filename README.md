@@ -50,9 +50,11 @@ locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
 | `Home`, `End` | Select the first or last entry |
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
+| `F1`, `?` | Show the keyboard shortcuts |
 | `q`, `Ctrl+Q` | Quit |
 
-The keys and the colours can be changed in the
+The shortcuts dialog lists the keys of the current configuration; `Esc`,
+`Enter` or `q` closes it. The keys and the colours can be changed in the
 [configuration](#configuration).
 
 ## Configuration
@@ -69,10 +71,10 @@ files --check-config                                 # validate the file
 ```
 
 `[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
-`first`, `last`, `open`, `close`, `quit`) to a shortcut or to a list of up to
-four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`,
-`Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`,
-`Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action,
+`first`, `last`, `open`, `close`, `help`, `quit`) to a shortcut or to a list
+of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
+to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
+`Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action,
 except `quit`; a key cannot be bound to two actions.
 
 `[theme]` sets the ctui palette (`bar`, `dark`, `soft`, `inactive`, `text`,
