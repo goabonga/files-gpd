@@ -11,8 +11,8 @@ a status bar.
 ## Requirements
 
 A C11 compiler (gcc or clang), a C++11 compiler (g++ or clang++), GNU
-`make`, `pkg-config`, `ncursesw`, `json-c`, `toml11` and
-[ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose installation must
+`make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic (from `file`)
+and [ctui](https://github.com/goabonga/ctui) >= 0.2.0, whose installation must
 provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom prefix). The terminal
 tests need Python 3.
 
@@ -39,9 +39,15 @@ files [folder]
 files opens `folder` (default: the current one) as a tree: the tab bar shows
 its name, the tree lists its entries (folders first) with icons coloured by
 file type, and the status bar shows the folder, the selected path and the
-position of the selection. The icons and the powerline dividers need a UTF-8
-locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
-`CTUI_ASCII` set, ctui draws ASCII stand-ins such as `[D]` and `>`.
+position of the selection. On a terminal of 80 columns or more, a panel on
+the right shows the details of the selected entry: its name and kind, its MIME
+type and charset as detected by libmagic, its size (the number of entries for a
+folder), the target of a symbolic link, its permissions and owner, and when it
+was last modified, accessed and changed.
+
+The icons and the powerline dividers need a UTF-8 locale and a
+[Nerd Font](https://www.nerdfonts.com/); elsewhere, or with `CTUI_ASCII` set,
+ctui draws ASCII stand-ins such as `[D]` and `>`.
 
 | Default keys | Action |
 | --- | --- |
