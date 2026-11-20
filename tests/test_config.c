@@ -116,6 +116,19 @@ static void test_errors(void)
 	}
 }
 
+static void test_help_binding(void)
+{
+	files_config c;
+	char error[256] = "";
+
+	files_config_default(&c);
+	CHECK(files_config_action(&c, KEY_F(1)) == FILES_ACT_HELP);
+	CHECK(files_config_action(&c, '?') == FILES_ACT_HELP);
+	CHECK(load("[keybindings]\nhelp = []\n", &c, error, sizeof(error)));
+	CHECK(files_config_action(&c, KEY_F(1)) == FILES_ACT_COUNT);
+	CHECK(strcmp(c.bindings[FILES_ACT_HELP].label, "Disabled") == 0);
+}
+
 static void test_dump_is_valid(void)
 {
 	files_config c, defaults;
@@ -146,6 +159,7 @@ int main(void)
 	test_missing_file();
 	test_overrides();
 	test_errors();
+	test_help_binding();
 	test_dump_is_valid();
 	unlink(path);
 	rmdir(folder);

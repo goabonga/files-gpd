@@ -25,7 +25,7 @@ from screen import Screen
 BINARY = os.path.abspath(sys.argv.pop(1))
 POWERLINE = "".encode()
 FOLDER_ICON = "".encode()
-DOWN, RIGHT = b"\x1bOB", b"\x1bOC"
+DOWN, RIGHT, F1, ESC = b"\x1bOB", b"\x1bOC", b"\x1bOP", b"\x1b"
 
 
 class FilesTests(unittest.TestCase):
@@ -215,6 +215,7 @@ class FilesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         settings = tomllib.loads(result.stdout.decode())
         self.assertEqual(settings["keybindings"]["quit"], ["q", "Ctrl+Q"])
+        self.assertEqual(settings["keybindings"]["help"], ["F1", "?"])
         self.assertIn("bar", settings["theme"])
         self.write_config(result.stdout.decode())
         check = self.cli("--check-config")
@@ -257,6 +258,35 @@ class FilesTests(unittest.TestCase):
         self.write_config('[theme]\nbar = "#ff0000"\n')
         with self.session() as (master, _, _):
             self.read_until(master, b"48;5;196", raw=True)
+
+    def test_help_overlay(self):
+        with self.session() as (master, _, process):
+            self.read_until(master, b"beta.txt")
+            os.write(master, F1)
+            screen = self.read_until(master, b"Keyboard shortcuts")
+            self.assertIn(b"Navigation", screen)
+            self.assertIn(b"q / Ctrl+Q", screen)
+            self.assertIn(b"Close the shortcuts", screen)
+            os.write(master, ESC)
+            self.wait_absent(master, b"Keyboard shortcuts")
+            os.write(master, b"?")
+            self.read_until(master, b"Keyboard shortcuts")
+            os.write(master, b"q")
+            self.wait_absent(master, b"Keyboard shortcuts")
+            self.assertIsNone(process.poll())
+
+    def test_configured_help_key(self):
+        self.write_config('[keybindings]\nhelp = "F2"\n')
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, F1)
+            self.settle(master)
+            self.assertNotIn(b"Keyboard shortcuts", self.screens[master].text())
+            os.write(master, b"\x1bOQ")
+            screen = self.read_until(master, b"Keyboard shortcuts")
+            self.assertIn(b"F2", screen)
+            os.write(master, b"\x1bOQ")
+            self.wait_absent(master, b"Keyboard shortcuts")
 
 
 if __name__ == "__main__":
