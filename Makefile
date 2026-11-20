@@ -2,28 +2,39 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 CC      ?= cc
+ifeq ($(origin CXX),default)
+CXX := $(if $(findstring clang,$(CC)),clang++,g++)
+endif
 PKG_CONFIG ?= pkg-config
 CTUI_CFLAGS = $(shell $(PKG_CONFIG) --cflags "ctui >= 0.2.0")
 CTUI_LIBS = $(shell $(PKG_CONFIG) --libs "ctui >= 0.2.0")
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS)
-LDLIBS  += $(CTUI_LIBS)
+JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
+JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
+CXXFLAGS ?= -O2
+CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic -Werror
 PREFIX  ?= /usr/local
 PYTHON  ?= python3
 SANITIZE ?= address,undefined
-SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
+SOURCES := $(wildcard src/*.c src/*.cpp include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
-LIB_OBJ := $(BUILD)/cli.o $(BUILD)/ui.o
+APP_SOURCES := $(sort $(wildcard src/*.c))
+LIB_OBJ := $(filter-out $(BUILD)/main.o,$(APP_SOURCES:src/%.c=$(BUILD)/%.o)) $(BUILD)/toml_bridge.o
 
 .PHONY: all help test format format-check lint clean install
 
 all: $(BUILD)/files ## Build files (default target).
 
 $(BUILD)/files: $(BUILD)/main.o $(LIB_OBJ)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
@@ -49,14 +60,17 @@ $(BUILD)/test $(BUILD)/test/unit:
 $(BUILD)/test/%.o: src/%.c $(HEADERS) | $(BUILD)/test
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_FLAGS) -c -o $@ $<
 
+$(BUILD)/test/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)/test
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(TEST_FLAGS) -c -o $@ $<
+
 $(BUILD)/test/unit/%.o: tests/%.c $(HEADERS) | $(BUILD)/test/unit
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_FLAGS) -c -o $@ $<
 
 $(BUILD)/test/files: $(BUILD)/test/main.o $(TEST_LIB_OBJ)
-	$(CC) $(CFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/test/test_%: $(BUILD)/test/unit/test_%.o $(TEST_LIB_OBJ)
-	$(CC) $(CFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(TEST_FLAGS) -no-pie $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
@@ -66,6 +80,7 @@ format-check: ## Check the formatting without modifying files.
 
 lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 $(CPPFLAGS)
+	clang-tidy --quiet src/toml_bridge.cpp -- -std=c++11 $(CPPFLAGS)
 
 install: all ## Install files and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/files $(DESTDIR)$(PREFIX)/bin/files
@@ -80,7 +95,9 @@ help: ## Show the targets and the build options.
 	@printf '\nOptions:\n'
 	@printf '  %-14s %s\n' \
 		'CC' 'C compiler (default: cc).' \
+		'CXX' 'C++ compiler for toml11 (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
+		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
 		'CPPFLAGS' 'Preprocessor flags; the dependency flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
 		'LDLIBS' 'Libraries; the dependency libraries are added.' \

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "config.h"
 #include "files.h"
 
 #include <ctui/scrollbar.h>
@@ -17,13 +18,21 @@
 
 #define BRAND_UNICODE "\xef\x81\xbc" /* the open folder of the ctui tree */
 #define BRAND_ASCII "[F]"
-#define CTRL_Q 17
 
 typedef struct files_view {
+	files_config config;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
 	char message[256]; /* the last tree error, until the next key */
 } files_view;
+
+/* The ctui tree key performing each navigation action. */
+static const int tree_keys[FILES_ACT_COUNT] = {
+    [FILES_ACT_UP] = KEY_UP,	     [FILES_ACT_DOWN] = KEY_DOWN,
+    [FILES_ACT_PAGE_UP] = KEY_PPAGE, [FILES_ACT_PAGE_DOWN] = KEY_NPAGE,
+    [FILES_ACT_FIRST] = KEY_HOME,    [FILES_ACT_LAST] = KEY_END,
+    [FILES_ACT_OPEN] = '\n',	     [FILES_ACT_CLOSE] = KEY_LEFT,
+};
 
 static int tree_rows(void)
 {
@@ -76,6 +85,7 @@ static void draw(files_view *v)
 	const ctui_tree_entry *root = &v->tree.entries[0];
 	char where[4096], position[64];
 
+	ctui_style_begin(&v->config.style);
 	erase();
 	ctui_tab tab = {.label = root->name, .enabled = true};
 	ctui_tabbar bar = {.brand = ctui_theme_unicode() ? BRAND_UNICODE
@@ -95,20 +105,24 @@ static void draw(files_view *v)
 	const ctui_segment right[] = {{position, CTUI_TONE_DARK, false}};
 	if (LINES > 1)
 		ctui_statusbar_draw(LINES - 1, left, 2, right, 1);
+	ctui_style_end();
 	refresh();
 }
 
 /* Applies a key; false when the interface must close. */
 static bool handle(files_view *v, int key)
 {
-	if (key == 'q' || key == CTRL_Q)
+	files_action action = files_config_action(&v->config, key);
+
+	if (action == FILES_ACT_QUIT)
 		return false;
-	if (key == '\r' || key == KEY_ENTER)
-		key = '\n';
+	if (action == FILES_ACT_COUNT || !tree_keys[action])
+		return true;
 	int rows = tree_rows();
 	char error[sizeof(v->message)];
 	v->message[0] = '\0';
-	if (ctui_tree_key(&v->tree, key, rows > 0 ? (size_t)rows : 1, error,
+	if (ctui_tree_key(&v->tree, tree_keys[action],
+			  rows > 0 ? (size_t)rows : 1, error,
 			  sizeof(error)) == CTUI_TREE_ERROR)
 		snprintf(v->message, sizeof(v->message), "%s", error);
 	return true;
@@ -138,6 +152,10 @@ int files_run(const char *root)
 		fputs("files: an interactive terminal is required\n", stderr);
 		return 1;
 	}
+	if (!files_config_load(&v->config, error, sizeof(error))) {
+		fprintf(stderr, "files: %s\n", error);
+		return 1;
+	}
 	setlocale(LC_ALL, "");
 	if (!ctui_tree_init(&v->tree, root ? root : ".", error,
 			    sizeof(error))) {
@@ -155,7 +173,7 @@ int files_run(const char *root)
 	int status = 1;
 	if (ready) {
 		curs_set(0);
-		ctui_theme_init();
+		files_config_apply(&v->config);
 		ctui_terminal_register_keys();
 		status = loop(v);
 	}

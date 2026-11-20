@@ -1,11 +1,27 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "config.h"
 #include "files.h"
 
 #include <string.h>
 
-static const char usage[] = "Usage: files [folder | --help | --version]\n";
+static const char usage[] = "Usage: files [folder | --help | --version | "
+			    "--dump-config | --check-config]\n";
+
+static int check_config(FILE *out, FILE *err)
+{
+	files_config config;
+	char error[512];
+
+	if (!files_config_load(&config, error, sizeof(error))) {
+		fprintf(err, "files: %s\n", error);
+		return 1;
+	}
+	fprintf(out, "Configuration valid: %s\n",
+		config.path[0] ? config.path : "defaults");
+	return 0;
+}
 
 int files_cli(int argc, char **argv, FILE *out, FILE *err, const char **root)
 {
@@ -25,6 +41,12 @@ int files_cli(int argc, char **argv, FILE *out, FILE *err, const char **root)
 		      out);
 		return 0;
 	}
+	if (argc == 2 && strcmp(argv[1], "--dump-config") == 0) {
+		files_config_dump(out);
+		return 0;
+	}
+	if (argc == 2 && strcmp(argv[1], "--check-config") == 0)
+		return check_config(out, err);
 	if (argc == 2 && argv[1][0] != '-') {
 		*root = argv[1];
 		return -1;
