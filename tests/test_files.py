@@ -13,11 +13,13 @@ import signal
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import termios
 import time
 import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 
 from screen import Screen
@@ -249,6 +251,25 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"beta.txt")
             os.write(master, b"jj" + TAB)
             self.read_until(master, b"00000000  7f 45 4c 46")
+
+    def test_archive_preview(self):
+        for name in ("beta.tar.gz", "beta.zip"):
+            with self.subTest(archive=name):
+                (self.root / "beta.txt").unlink(missing_ok=True)
+                for old in self.root.glob("beta.*"):
+                    old.unlink()
+                archive = self.root / name
+                if name.endswith(".zip"):
+                    with zipfile.ZipFile(archive, "w") as z:
+                        z.writestr("docs/readme.md", "x" * 1234)
+                else:
+                    with tarfile.open(archive, "w:gz") as t:
+                        t.add(self.root / "alpha_dir", arcname="docs")
+                with self.session() as (master, _, _):
+                    self.read_until(master, name.encode())
+                    os.write(master, b"jj" + TAB)
+                    screen = self.read_until(master, b"docs/")
+                    self.assertRegex(screen, rb"\n +[0-9]+ entr(y|ies)\n")
 
     def test_configured_panel_key(self):
         self.write_config('[keybindings]\nswitch_panel = "p"\n')
