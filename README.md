@@ -39,11 +39,17 @@ files [folder]
 files opens `folder` (default: the current one) as a tree: the tab bar shows
 its name, the tree lists its entries (folders first) with icons coloured by
 file type, and the status bar shows the folder, the selected path and the
-position of the selection. On a terminal of 80 columns or more, a panel on
-the right shows the details of the selected entry: its name and kind, its MIME
-type and charset as detected by libmagic, its size (the number of entries for a
-folder), the target of a symbolic link, its permissions and owner, and when it
-was last modified, accessed and changed.
+position of the selection. On a terminal of 80 columns or more, the right half
+holds two tabs about the selected entry:
+
+- **Info**: its name and kind, its MIME type and charset as detected by
+  libmagic, its size (the number of entries for a folder), the target of a
+  symbolic link, its permissions and owner, and when it was last modified,
+  accessed and changed.
+- **Preview**: the start of a file, as text, or as a hex dump when libmagic
+  finds it binary, or the entries of a folder, folders first. Only regular
+  files are read, at most 16 KiB of them, so a pipe or a device never blocks
+  the preview.
 
 The icons and the powerline dividers need a UTF-8 locale and a
 [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with `CTUI_ASCII` set,
@@ -56,6 +62,7 @@ ctui draws ASCII stand-ins such as `[D]` and `>`.
 | `Home`, `End` | Select the first or last entry |
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
+| `Tab` | Switch between the Info and Preview tabs |
 | `F1`, `?` | Show the keyboard shortcuts |
 | `q`, `Ctrl+Q` | Quit |
 
@@ -81,11 +88,12 @@ files --check-config                                 # validate the file
 ```
 
 `[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
-`first`, `last`, `open`, `close`, `help`, `quit`) to a shortcut or to a list
-of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
-to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
-`Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an action,
-except `quit`; a key cannot be bound to two actions.
+`first`, `last`, `open`, `close`, `switch_panel`, `help`, `quit`) to a
+shortcut or to a list of up to four: a printable character (`q`, `?`),
+`Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`,
+`End`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`, `Backspace` or
+`Delete`. An empty list disables an action, except `quit`; a key cannot be
+bound to two actions.
 
 `[theme]` sets the ctui palette (`bar`, `dark`, `soft`, `inactive`, `text`,
 `green`, `red`, `yellow`, `info`, `green_bright`, `yellow_bright`,
