@@ -190,6 +190,34 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"gamma.py")
             self.assertNotIn(b"beta.txt", self.screens[master].text())
 
+    def test_info_panel(self):
+        (self.root / "beta.txt").write_bytes(b"x" * 1234)
+        with self.session() as (master, _, _):
+            screen = self.read_until(master, b"Permissions")
+            self.assertIn(b"Folder", screen)
+            self.assertRegex(screen, rb"Items +2")
+            os.write(master, DOWN)
+            self.read_until(master, b"2/3")
+            self.assertRegex(self.read_until(master, b"Items"), rb"Name +alpha_dir")
+            self.assertRegex(self.read_until(master, b"Items"), rb"Items +1")
+            os.write(master, DOWN)
+            screen = self.read_until(master, b"1.2 KiB (1234 B)")
+            self.assertRegex(screen, rb"Kind +File")
+            self.assertRegex(screen, rb"MIME +text/plain")
+            self.assertRegex(screen, rb"Name +beta.txt")
+            self.assertNotIn(b"Items", screen)
+            self.click(master, 2, 70)
+            self.settle(master)
+            self.assertIn(b"3/3", self.footer(master))
+
+    def test_info_panel_needs_80_columns(self):
+        with self.session() as (master, slave, process):
+            self.read_until(master, b"Permissions")
+            self.resize(slave, 24, 79)
+            os.kill(process.pid, signal.SIGWINCH)
+            self.wait_absent(master, b"Permissions")
+            self.read_until(master, b"beta.txt")
+
     def test_ctrl_q_quits(self):
         with self.session(exit_key=b"\x11") as (master, _, _):
             self.read_until(master, b"beta.txt")
