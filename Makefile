@@ -67,8 +67,9 @@ format-check: ## Check the formatting without modifying files.
 lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 $(CPPFLAGS)
 
-install: all ## Install files under PREFIX, honouring DESTDIR.
+install: all ## Install files and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/files $(DESTDIR)$(PREFIX)/bin/files
+	install -Dm644 doc/files.1 $(DESTDIR)$(PREFIX)/share/man/man1/files.1
 
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
