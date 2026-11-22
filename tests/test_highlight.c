@@ -83,6 +83,58 @@ static void test_first_line(void)
 	files_highlighter_free(h);
 }
 
+/* The definitions of files, from $FILES_DATADIR (set by make test). */
+static void test_yaml(void)
+{
+	static const char yaml[] = "name: ci\n";
+	files_highlighter *h =
+	    files_highlighter_new(".github/ci.yml", yaml, sizeof(yaml) - 1);
+	pieces p;
+
+	CHECK(h != NULL);
+	if (!h)
+		return;
+	CHECK(strcmp(files_highlighter_language(h), "yaml") == 0);
+	CHECK(is(line(h, "---", &p), "5:---"));
+	CHECK(is(line(h, "runs-on: ubuntu-24.04 # pinned", &p),
+		 "3:runs-on|0:: ubuntu-24.04 |1:# pinned"));
+	CHECK(is(line(h, "  - name: \"a: b\"", &p),
+		 "0:  - |3:name|0:: |2:\"a: b\""));
+	CHECK(is(line(h, "on: [true, 3, ~]", &p),
+		 "3:on|0:: [|4:true|0:, |4:3|0:, |4:~|0:]"));
+	CHECK(is(line(h, "base: &base", &p), "3:base|0:: |5:&base"));
+	CHECK(is(line(h, "url: a#b", &p), "3:url|0:: a#b"));
+	files_highlighter_free(h);
+	h = files_highlighter_new("/src/.clang-format", "", 0);
+	CHECK(h && strcmp(files_highlighter_language(h), "yaml") == 0);
+	files_highlighter_free(h);
+}
+
+static void test_toml(void)
+{
+	files_highlighter *h = files_highlighter_new("Cargo.toml", "", 0);
+	pieces p;
+
+	CHECK(h != NULL);
+	if (!h)
+		return;
+	CHECK(strcmp(files_highlighter_language(h), "toml") == 0);
+	CHECK(is(line(h, "[[bin]]", &p), "5:[[bin]]"));
+	CHECK(is(line(h, "name = \"files\" # the name", &p),
+		 "3:name|0: = |2:\"files\"|0: |1:# the name"));
+	CHECK(is(line(h, "up = [\"Up\", \"k\"]", &p),
+		 "3:up|0: = [|2:\"Up\"|0:, |2:\"k\"|0:]"));
+	CHECK(is(line(h, "on = true", &p), "3:on|0: = |4:true"));
+	CHECK(is(line(h, "bar = -1", &p), "3:bar|0: = |4:-1"));
+	CHECK(is(line(h, "when = 1979-05-27T07:32:00Z", &p),
+		 "3:when|0: = |4:1979-05-27T07:32:00Z"));
+	/* A multi-line string carries over. */
+	CHECK(is(line(h, "text = \"\"\"first", &p),
+		 "3:text|0: = |2:\"\"\"first"));
+	CHECK(is(line(h, "# still text\"\"\"", &p), "2:# still text\"\"\""));
+	files_highlighter_free(h);
+}
+
 static void test_unknown(void)
 {
 	static const char text[] = "just some words\n";
@@ -97,6 +149,8 @@ int main(void)
 {
 	test_c();
 	test_first_line();
+	test_yaml();
+	test_toml();
 	test_unknown();
 	return check_report();
 }
