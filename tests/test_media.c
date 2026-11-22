@@ -155,6 +155,16 @@ static void test_sound(void)
 		     "128 kb/s") == 0);
 	files_media_free(&m);
 	CHECK(!m.audio && m.line_count == 0);
+	/* A cover beside it that is no picture is not one. */
+	write_text("cover.png", "not a picture\n");
+	CHECK(files_media_load(&m, path));
+	CHECK(m.audio && m.pixels == NULL && m.width == 0);
+	files_media_free(&m);
+	/* Nor is a sound named like one. */
+	write_wav("folder.png");
+	CHECK(files_media_load(&m, path));
+	CHECK(m.audio && m.pixels == NULL);
+	files_media_free(&m);
 }
 
 static void test_preview(void)
@@ -184,9 +194,9 @@ static void test_preview(void)
 
 int main(void)
 {
-	static const char *const names[] = {"picture.ppm", "http:example.ppm",
-					    "notes.txt", "drawing.svg",
-					    "tone.wav"};
+	static const char *const names[] = {
+	    "picture.ppm", "http:example.ppm", "notes.txt", "drawing.svg",
+	    "tone.wav",	   "cover.png",	       "folder.png"};
 	char path[160];
 
 	if (!mkdtemp(root))

@@ -332,17 +332,48 @@ class FilesTests(unittest.TestCase):
 
     def test_audio_preview(self):
         (self.root / "beta.txt").unlink()
-        with wave.open(str(self.root / "beta.wav"), "wb") as w:
-            w.setnchannels(2)
-            w.setsampwidth(2)
-            w.setframerate(8000)
-            w.writeframes(b"\x00\x10" * 2 * 8000 * 3)
+        self.write_wav(self.root / "beta.wav")
         with self.session() as (master, _, _):
             self.read_until(master, b"beta.wav")
             os.write(master, b"jj" + TAB)
             self.read_until(master, b"WAV / WAVE (Waveform Audio)")
             self.read_until(master, b"Duration 00:00:03")
             self.read_until(master, b"Audio pcm_s16le, 8000 Hz, 2 channe...")
+
+    def write_wav(self, path, seconds=3, channels=2):
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(channels)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes(b"\x00\x10" * channels * 8000 * seconds)
+
+    def cover_drawn(self, name, caption):
+        """Whether the preview of name draws a picture above caption."""
+        sixel = re.compile(rb"\x1bP[0-9;]*q")
+        self.write_config('[preview]\ngraphics = "sixel"\n')
+        with self.session(TERM="xterm-256color") as (master, _, _):
+            self.read_until(master, name.encode())
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, caption)
+            self.settle(master)
+            return bool(sixel.search(self.output[master]))
+
+    def test_sound_cover_beside_it(self):
+        (self.root / "beta.txt").unlink()
+        self.write_wav(self.root / "beta.wav")
+        self.assertFalse(self.cover_drawn("beta.wav", b"WAV / WAVE"))
+        (self.root / "Cover.PNG").write_bytes(self.png(16, 16, (0, 0, 255)))
+        self.assertTrue(self.cover_drawn("beta.wav", b"WAV / WAVE"))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+    def test_sound_cover_inside_it(self):
+        (self.root / "beta.txt").unlink()
+        (self.root / "alpha_dir" / "red.png").write_bytes(self.png(16, 16, (255, 0, 0)))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=1",
+                        "-i", str(self.root / "alpha_dir" / "red.png"), "-map", "0", "-map", "1",
+                        "-c:a", "flac", "-c:v", "png", "-disposition:v", "attached_pic",
+                        "-metadata", "title=Song", str(self.root / "beta.flac")], check=True)
+        self.assertTrue(self.cover_drawn("beta.flac", b"Title        Song"))
 
     def test_configured_panel_key(self):
         self.write_config('[keybindings]\nswitch_panel = "p"\n')
