@@ -63,7 +63,10 @@ holds two tabs about the selected entry:
   its format, size, duration and streams. A sound (MP3, FLAC, Ogg Vorbis,
   Opus, AAC, WAV...) shows its format, its tags (title, artist, album, date,
   genre, track...), its duration, and its codec, rate, channels, depth and
-  bit rate. A folder shows its entries, folders first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
+  bit rate, under its cover: the picture it holds (mp3, FLAC, MP4...), else
+  `cover`, `folder`, `front` or `album` `.jpg`, `.jpeg`, `.png` or `.webp`
+  in its folder, whatever their case. A folder shows its entries, folders
+  first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
   it has them, and half blocks elsewhere, inside tmux for instance (see
   `graphics` in the [configuration](#configuration)); ffmpeg
   only ever reads them as local files. Only regular
