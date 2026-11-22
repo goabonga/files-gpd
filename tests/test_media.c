@@ -153,8 +153,17 @@ static void test_sound(void)
 	CHECK(strcmp(m.lines[4],
 		     "Audio pcm_s16le, 8000 Hz, 1 channels, 16 bits, "
 		     "128 kb/s") == 0);
+	/* Loud for its first second, silent for the next: the lowest and the
+	 * highest sample of each stretch. */
+	CHECK(m.wave_frames == 2 * (size_t)FILES_MEDIA_PEAKS);
+	CHECK(m.wave[0] < -0.99F && m.wave[1] > 0.99F);
+	CHECK(m.wave[FILES_MEDIA_PEAKS - 2] < -0.99F);
+	CHECK(m.wave[FILES_MEDIA_PEAKS - 1] > 0.99F);
+	CHECK(m.wave[FILES_MEDIA_PEAKS] == 0.0F &&
+	      m.wave[FILES_MEDIA_PEAKS + 1] == 0.0F);
+	CHECK(m.wave[2 * FILES_MEDIA_PEAKS - 1] == 0.0F);
 	files_media_free(&m);
-	CHECK(!m.audio && m.line_count == 0);
+	CHECK(!m.audio && m.line_count == 0 && m.wave_frames == 0);
 	/* A cover beside it that is no picture is not one. */
 	write_text("cover.png", "not a picture\n");
 	CHECK(files_media_load(&m, path));
@@ -184,10 +193,12 @@ static void test_preview(void)
 	files_preview_build(&p, path, 40, true);
 	CHECK(!p.has_media && p.media.pixels == NULL);
 	CHECK(p.doc.line_count == 1);
-	/* A sound without a cover is its description and its waveform. */
+	/* A sound without a cover is its description, as text. */
 	make_path(path, sizeof(path), "tone.wav");
 	files_preview_build(&p, path, 40, true);
-	CHECK(p.has_media && p.media.audio);
+	/* Its waveform is drawn below its caption, by ctui. */
+	CHECK(p.has_media && p.media.audio && p.media.pixels == NULL);
+	CHECK(p.media.wave_frames == 2 * (size_t)FILES_MEDIA_PEAKS);
 	CHECK(p.doc.line_count == 5);
 	files_preview_free(&p);
 }

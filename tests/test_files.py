@@ -339,6 +339,7 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"WAV / WAVE (Waveform Audio)")
             self.read_until(master, b"Duration 00:00:03")
             self.read_until(master, b"Audio pcm_s16le, 8000 Hz, 2 channe...")
+            self.read_until(master, b"*" * 30)
 
     def write_wav(self, path, seconds=3, channels=2):
         with wave.open(str(path), "wb") as w:
