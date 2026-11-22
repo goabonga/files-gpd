@@ -11,6 +11,10 @@ files \- terminal file manager using ctui
 .B files \-\-help
 .br
 .B files \-\-version
+.br
+.B files \-\-dump\-config
+.br
+.B files \-\-check\-config
 .SH "DESCRIPTION"
 files browses \fIfolder\fR (default: the current one) as a tree of its
 entries, folders first, whose folders expand and collapse in place.
@@ -21,7 +25,15 @@ Print the usage and exit.
 .TP
 \fB\-\-version\fR
 Print the version and exit.
+.TP
+\fB\-\-dump\-config\fR
+Write the complete default configuration, as TOML, to standard output
+and exit.
+.TP
+\fB\-\-check\-config\fR
+Validate the configuration file without starting the interface and exit.
 .SH "KEYS"
+The default keys; the configuration can change them.
 .TP
 \fBUp\fR, \fBk\fR / \fBDown\fR, \fBj\fR
 Select the previous or next entry.
@@ -40,10 +52,49 @@ Collapse the folder or select its parent.
 .TP
 \fBq\fR, \fBCtrl+Q\fR
 Quit.
+.SH "CONFIGURATION"
+files reads \fB$XDG_CONFIG_HOME/files/config.toml\fR (by default
+\fB~/.config/files/config.toml\fR) when it exists. Values left out keep
+their defaults; an invalid file stops files with a message before the
+interface starts.
+.PP
+.EX
+mkdir \-p ~/.config/files
+files \-\-dump\-config > ~/.config/files/config.toml
+files \-\-check\-config
+.EE
+.TP
+\fB[keybindings]\fR
+Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBquit\fR)
+to a shortcut or to a list of up to four: a printable character
+(\fBq\fR, \fB?\fR), \fBCtrl+A\fR to \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR,
+\fBUp\fR, \fBDown\fR, \fBLeft\fR, \fBRight\fR, \fBHome\fR, \fBEnd\fR,
+\fBPageUp\fR, \fBPageDown\fR, \fBEnter\fR, \fBTab\fR, \fBSpace\fR,
+\fBBackspace\fR or \fBDelete\fR. An empty list disables an action,
+except \fBquit\fR; a key cannot be bound to two actions.
+.TP
+\fB[theme]\fR
+Sets the ctui palette (\fBbar\fR, \fBdark\fR, \fBsoft\fR, \fBinactive\fR,
+\fBtext\fR, \fBgreen\fR, \fBred\fR, \fByellow\fR, \fBinfo\fR,
+\fBgreen_bright\fR, \fByellow_bright\fR, \fBred_bright\fR, \fBaccent\fR,
+\fBcyan\fR, \fBblack\fR), the icon colours (\fBicon_blue\fR,
+\fBicon_cyan\fR, \fBicon_green\fR, \fBicon_yellow\fR, \fBicon_orange\fR,
+\fBicon_purple\fR, \fBicon_gray\fR) and the \fBforeground\fR and
+\fBbackground\fR of the tree, each as an xterm\-256 index (\fB\-1\fR is
+the terminal default), a colour name (\fBred\fR, \fBbright_blue\fR,
+\fBdefault\fR) or \fB#RRGGBB\fR.
 .SH "ENVIRONMENT"
+.TP
+\fBXDG_CONFIG_HOME\fR
+The folder of \fBfiles/config.toml\fR; \fB~/.config\fR when unset.
 .TP
 \fBCTUI_ASCII\fR
 Draws with ASCII characters only, for a terminal without a UTF\-8
 locale or a Nerd Font.
+.SH "FILES"
+.TP
+\fB~/.config/files/config.toml\fR
+The configuration; \fBexamples/config.toml\fR in the sources lists every
+setting with its default value.
 .SH "SEE ALSO"
 \fBeditor\fR(1)
