@@ -28,6 +28,16 @@ typedef enum files_action {
 	FILES_ACT_COUNT
 } files_action;
 
+/* How pictures are drawn: the terminal found by ctui, Kitty graphics, Sixel,
+ * or half blocks only. */
+typedef enum files_graphics {
+	FILES_GRAPHICS_AUTO,
+	FILES_GRAPHICS_KITTY,
+	FILES_GRAPHICS_SIXEL,
+	FILES_GRAPHICS_NONE,
+	FILES_GRAPHICS_COUNT
+} files_graphics;
+
 typedef struct files_binding {
 	int keys[FILES_BINDING_KEYS];
 	size_t count;
@@ -39,6 +49,7 @@ typedef struct files_config {
 	ctui_palette palette;
 	ctui_style style;
 	int foreground, background;
+	files_graphics graphics;
 	char path[4096]; /* the file that was read, empty for the defaults */
 } files_config;
 
@@ -59,6 +70,14 @@ int files_config_key(const char *name);
 
 /* Installs the palette and the colours; call after initscr(). */
 void files_config_apply(files_config *config);
+
+/* The name of a graphics mode in config.toml ("auto", "kitty", "sixel",
+ * "none"). */
+const char *files_config_graphics_name(files_graphics graphics);
+
+/* Hands the graphics mode to ctui: kitty, sixel and none override the
+ * detection (and $CTUI_IMAGE_PROTOCOL), auto leaves both alone. */
+void files_config_apply_graphics(const files_config *config);
 
 /* Writes the default configuration as TOML. */
 void files_config_dump(FILE *out);

@@ -342,6 +342,47 @@ static bool theme(files_config *c, struct json_object *table, char *error,
 	return true;
 }
 
+static const char *const graphics_names[FILES_GRAPHICS_COUNT] = {
+    [FILES_GRAPHICS_AUTO] = "auto",
+    [FILES_GRAPHICS_KITTY] = "kitty",
+    [FILES_GRAPHICS_SIXEL] = "sixel",
+    [FILES_GRAPHICS_NONE] = "none",
+};
+
+const char *files_config_graphics_name(files_graphics graphics)
+{
+	return graphics < FILES_GRAPHICS_COUNT ? graphics_names[graphics]
+					       : "auto";
+}
+
+static bool preview(files_config *c, struct json_object *table, char *error,
+		    size_t cap)
+{
+	if (!table)
+		return true;
+	if (!json_object_is_type(table, json_type_object))
+		return failure(error, cap, "preview", "expected a table");
+	json_object_object_foreach(table, key, value)
+	{
+		if (strcmp(key, "graphics") != 0)
+			return failure(error, cap, key,
+				       "unknown preview setting");
+		bool found = false;
+		for (int g = 0; valid_string(value) && g < FILES_GRAPHICS_COUNT;
+		     g++)
+			if (!strcmp(json_object_get_string(value),
+				    graphics_names[g])) {
+				c->graphics = (files_graphics)g;
+				found = true;
+			}
+		if (!found)
+			return failure(error, cap, key,
+				       "expected \"auto\", \"kitty\", "
+				       "\"sixel\" or \"none\"");
+	}
+	return true;
+}
+
 static bool config_path(files_config *c, char *error, size_t cap)
 {
 	const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
@@ -428,7 +469,7 @@ bool files_config_load(files_config *c, char *error, size_t cap)
 	{
 		(void)value;
 		if (strcmp(key, "keybindings") != 0 &&
-		    strcmp(key, "theme") != 0) {
+		    strcmp(key, "theme") != 0 && strcmp(key, "preview") != 0) {
 			ok = failure(detail, sizeof(detail), key,
 				     "unknown configuration table");
 			break;
@@ -440,6 +481,9 @@ bool files_config_load(files_config *c, char *error, size_t cap)
 	if (ok)
 		ok = theme(&candidate, field(root, "theme"), detail,
 			   sizeof(detail));
+	if (ok)
+		ok = preview(&candidate, field(root, "preview"), detail,
+			     sizeof(detail));
 	if (ok)
 		ok = validate_bindings(&candidate, detail, sizeof(detail));
 	json_object_put(root);
@@ -470,6 +514,13 @@ void files_config_apply(files_config *c)
 	bkgd((chtype)' ' | (chtype)c->style.attr[CTUI_PAIR_BODY]);
 }
 
+void files_config_apply_graphics(const files_config *c)
+{
+	if (c->graphics != FILES_GRAPHICS_AUTO)
+		setenv("CTUI_IMAGE_PROTOCOL",
+		       files_config_graphics_name(c->graphics), 1);
+}
+
 void files_config_dump(FILE *out)
 {
 	files_config c;
@@ -492,4 +543,8 @@ void files_config_dump(FILE *out)
 	for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++)
 		fprintf(out, "%s = %d\n", colors[i].name,
 			*(const int *)((const char *)&c + colors[i].offset));
+	fprintf(out,
+		"\n# pictures: \"auto\" (as detected), \"kitty\", \"sixel\" "
+		"or \"none\" (half blocks)\n[preview]\ngraphics = \"%s\"\n",
+		files_config_graphics_name(c.graphics));
 }

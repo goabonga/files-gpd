@@ -479,6 +479,7 @@ int files_run(const char *root)
 		curs_set(0);
 		set_escdelay(25);
 		files_config_apply(&v->config);
+		files_config_apply_graphics(&v->config);
 		ctui_terminal_register_keys();
 		mouseinterval(0);
 		/* Presses, releases and the moves between them, for drags. */
