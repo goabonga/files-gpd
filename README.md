@@ -65,13 +65,15 @@ holds two tabs about the selected entry:
   genre, track...), its duration, and its codec, rate, channels, depth and
   bit rate, under its cover: the picture it holds (mp3, FLAC, MP4...), else
   `cover`, `folder`, `front` or `album` `.jpg`, `.jpeg`, `.png` or `.webp`
-  in its folder, whatever their case. A folder shows its entries, folders
-  first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
-  it has them, and half blocks elsewhere, inside tmux for instance (see
-  `graphics` in the [configuration](#configuration)); ffmpeg
-  only ever reads them as local files. Only regular
-  files are read, at most 16 KiB of them, so a pipe or a device never blocks
-  the preview.
+  in its folder, whatever their case, and above its waveform, drawn in
+  Braille dots by ctui (`*` in ASCII) from the lowest and the highest
+  samples of 128 stretches, a twentieth of a second read at the start of
+  each so that an hour costs no more than a song. A folder shows its
+  entries, folders first. Pictures use the terminal's own pixels (Kitty
+  graphics or Sixel) when it has them, and half blocks elsewhere, inside tmux
+  for instance (see `graphics` in the [configuration](#configuration));
+  ffmpeg only ever reads them as local files. Only regular files are read, at
+  most 16 KiB of them, so a pipe or a device never blocks the preview.
 
 A tab longer than the screen shows a scrollbar; it scrolls by half a page and
 starts again at the top when another entry is selected. A click on its
