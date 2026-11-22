@@ -124,6 +124,11 @@ key cannot be bound to two actions.
 xterm-256 index (`-1` is the terminal default), a colour name (`red`,
 `bright_blue`, `default`) or `#RRGGBB`.
 
+`[syntax]` colours the source code of the preview like editor does:
+`comment`, `string`, `keyword`, `number` and `preprocessor`, in the same
+forms. Left out, they follow the theme (`soft`, `yellow`, `info`, `green`
+and `cyan`).
+
 `[preview]` sets `graphics`, how pictures are drawn:
 
 | Value | Pictures |

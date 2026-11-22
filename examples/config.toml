@@ -41,6 +41,14 @@ icon_orange = 209
 icon_purple = 141
 icon_gray = 250
 
+# Optional: override syntax colors independently of the theme.
+[syntax]
+# comment = 240
+# string = 136
+# keyword = 60
+# number = 64
+# preprocessor = 80
+
 # pictures: "auto" (as detected), "kitty", "sixel" or "none" (half blocks)
 [preview]
 graphics = "auto"
