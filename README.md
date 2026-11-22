@@ -53,6 +53,10 @@ holds two tabs about the selected entry:
   preprocessor lines; its language comes from the name of the file (about
   110 languages: C, Python, shell, Rust, Go, JavaScript, Makefile...), else
   from its first line (`#!/usr/bin/env python3`, a mode line, `<?xml`).
+  files adds YAML (`.yaml`, `.yml`, `.clang-format`, `.clang-tidy`) and TOML
+  (`.toml`) with definitions of its own, installed in `PREFIX/share/files`
+  and found beside the program (`../share/files`, or `../data` when run from
+  the build folder); `FILES_DATADIR` names another folder.
   Other files show the entries of an archive read by libarchive (zip, tar
   and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes,
   or an image or a frame taken at a tenth of a video, decoded by ffmpeg, with
