@@ -24,7 +24,8 @@ make
 ```
 
 `make install` installs the binary under `$(PREFIX)/bin` (default
-`/usr/local`), honouring `DESTDIR`.
+`/usr/local`) and the manual page under `$(PREFIX)/share/man/man1`, honouring
+`DESTDIR`; `man ./doc/files.1` reads it from the sources.
 
 `make help` lists the targets and the build options.
 
