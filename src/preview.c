@@ -248,7 +248,8 @@ static bool media_preview(builder *p, const char *path,
 	if (!media_type(files_mime_type(data, size)) ||
 	    !files_media_load(&p->out->media, path))
 		return false;
-	p->out->has_media = p->out->media.pixels != NULL;
+	p->out->has_media =
+	    p->out->media.pixels != NULL || p->out->media.wave_frames > 0;
 	for (size_t i = 0; i < p->out->media.line_count; i++) {
 		if (!line(p))
 			break;

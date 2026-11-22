@@ -8,6 +8,7 @@
 #include "mime.h"
 #include "preview.h"
 
+#include <ctui/canvas.h>
 #include <ctui/image.h>
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
@@ -18,6 +19,7 @@
 #include <ctui/tree.h>
 #include <curses.h>
 #include <locale.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -27,6 +29,7 @@
 #define BRAND_ASCII "[F]"
 #define WHEEL_ROWS 3	     /* scrolled by a notch of the wheel */
 #define PANEL_MIN_COLUMNS 80 /* narrower terminals show the tree alone */
+#define WAVE_ROWS 6	     /* of the waveform of a sound */
 
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
 
@@ -152,24 +155,63 @@ static void refresh_preview(files_view *v, const char *path, int width)
 	b->mtime = st.st_mtim;
 }
 
-/* The picture above its caption; nothing scrolls. */
+/* The waveform of a sound in Braille dots ('*' without UTF-8): each column
+ * of dots joins the lowest and the highest sample of the stretches it
+ * covers, around the middle line. */
+static void draw_wave(const files_media *m, int y, int x, int width, int rows)
+{
+	ctui_canvas c;
+	size_t stretches = m->wave_frames / 2;
+
+	if (!ctui_canvas_init(&c, width, rows))
+		return;
+	int dots = ctui_canvas_width(&c);
+	double mid = (ctui_canvas_height(&c) - 1) / 2.0;
+	for (int col = 0; col < dots; col++) {
+		size_t a = (size_t)col * stretches / (size_t)dots;
+		size_t b = (size_t)(col + 1) * stretches / (size_t)dots;
+		float low = 0, high = 0;
+
+		if (b <= a)
+			b = a + 1;
+		for (size_t i = a; i < b && i < stretches; i++) {
+			low = fminf(low, m->wave[2 * i]);
+			high = fmaxf(high, m->wave[2 * i + 1]);
+		}
+		ctui_canvas_line(&c, col, (int)lround(mid - high * mid), col,
+				 (int)lround(mid - low * mid), CTUI_ICON_CYAN);
+	}
+	ctui_canvas_draw(&c, y, x);
+	ctui_canvas_free(&c);
+}
+
+/* The picture above its caption and the waveform of a sound below it;
+ * nothing scrolls. */
 static size_t draw_media(files_view *v, int y, int x, int width, int rows)
 {
 	const files_media *m = &v->preview.media;
 	int caption = (int)v->preview.doc.line_count;
-	int picture = rows - caption - 1;
-	ctui_image image = {m->pixels, m->width, m->height, 3,
-			    (size_t)m->width * 3};
-	ctui_image_view view = ctui_image_view_default();
+	int wave = m->wave_frames ? WAVE_ROWS : 0;
+	int picture =
+	    m->pixels ? rows - caption - 1 - (wave ? wave + 1 : 0) : 0;
 	ctui_rt_view text = {.ellipsis = true};
 
-	view.renderer = CTUI_IMAGE_PIXELS;
 	if (picture < 2)
 		picture = 0;
-	if (picture)
+	if (picture) {
+		ctui_image image = {m->pixels, m->width, m->height, 3,
+				    (size_t)m->width * 3};
+		ctui_image_view view = ctui_image_view_default();
+		view.renderer = CTUI_IMAGE_PIXELS;
 		ctui_image_draw(&image, &view, y, x, width, picture);
-	ctui_rt_draw(&v->preview.doc, &text, y + (picture ? picture + 1 : 0), x,
-		     width, rows - (picture ? picture + 1 : 0));
+	}
+	int top = y + (picture ? picture + 1 : 0);
+	ctui_rt_draw(&v->preview.doc, &text, top, x, width, y + rows - top);
+	top += caption + 1;
+	if (wave > y + rows - top)
+		wave = y + rows - top;
+	if (wave >= 2)
+		draw_wave(m, top, x, width, wave);
 	return (size_t)rows;
 }
 

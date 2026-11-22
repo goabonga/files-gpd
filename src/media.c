@@ -15,7 +15,8 @@
 #include <string.h>
 #include <strings.h>
 
-#define MAX_PACKETS 512 /* read before giving up on a picture */
+#define MAX_PACKETS 512	 /* read before giving up on a picture */
+#define WAVE_WINDOW 0.05 /* seconds read for each stretch of a sound */
 
 typedef struct decoder {
 	AVFormatContext *format;
@@ -321,6 +322,96 @@ static bool folder_cover(files_media *media, const char *path)
 	return false;
 }
 
+/* Sample i of channel ch of f, between -1 and 1. */
+static double sample(const AVFrame *f, int ch, int i)
+{
+	int planar = av_sample_fmt_is_planar((enum AVSampleFormat)f->format);
+	const uint8_t *base = f->extended_data[planar ? ch : 0];
+	size_t at =
+	    planar ? (size_t)i
+		   : (size_t)i * (size_t)f->ch_layout.nb_channels + (size_t)ch;
+
+	switch (av_get_packed_sample_fmt((enum AVSampleFormat)f->format)) {
+	case AV_SAMPLE_FMT_U8:
+		return (base[at] - 128) / 128.0;
+	case AV_SAMPLE_FMT_S16:
+		return ((const int16_t *)(const void *)base)[at] / 32768.0;
+	case AV_SAMPLE_FMT_S32:
+		return ((const int32_t *)(const void *)base)[at] / 2147483648.0;
+	case AV_SAMPLE_FMT_S64:
+		return (double)((const int64_t *)(const void *)base)[at] /
+		       9223372036854775808.0;
+	case AV_SAMPLE_FMT_FLT:
+		return ((const float *)(const void *)base)[at];
+	case AV_SAMPLE_FMT_DBL:
+		return ((const double *)(const void *)base)[at];
+	default:
+		return 0;
+	}
+}
+
+/* The lowest and highest samples of up to want samples from where the
+ * stream was sought, over all channels; want goes down by those read. */
+static void extent(decoder *d, int64_t *want, double *low, double *high)
+{
+	*low = *high = 0;
+	while (*want > 0 && decode_frame(d)) {
+		const AVFrame *f = d->frame;
+		int n = f->nb_samples < *want ? f->nb_samples : (int)*want;
+		for (int ch = 0; ch < f->ch_layout.nb_channels; ch++)
+			for (int i = 0; i < n; i++) {
+				double v = sample(f, ch, i);
+				*low = v < *low ? v : *low;
+				*high = v > *high ? v : *high;
+			}
+		*want -= f->nb_samples;
+	}
+}
+
+/* The waveform of the sound as FILES_MEDIA_PEAKS stretches, each two frames
+ * (its lowest then its highest sample) scaled so that the loudest reaches
+ * 1: a window of at most WAVE_WINDOW seconds read at the start of each, so
+ * that a long sound costs no more than a short one. */
+static void waveform(files_media *media, const char *path)
+{
+	decoder d = {0};
+	double loudest = 0;
+
+	if (!open_input(&d, path) || d.format->duration <= 0 ||
+	    !open_decoder(&d, AVMEDIA_TYPE_AUDIO) ||
+	    d.codec->sample_rate <= 0) {
+		close_decoder(&d);
+		return;
+	}
+	const AVStream *s = d.format->streams[d.stream];
+	int64_t length = d.format->duration;
+	int64_t start =
+	    d.format->start_time != AV_NOPTS_VALUE ? d.format->start_time : 0;
+	double window = (double)length / AV_TIME_BASE / FILES_MEDIA_PEAKS;
+	if (window > WAVE_WINDOW)
+		window = WAVE_WINDOW;
+	for (int b = 0; b < FILES_MEDIA_PEAKS; b++) {
+		int64_t at = start + length * b / FILES_MEDIA_PEAKS;
+		int64_t want = (int64_t)(window * d.codec->sample_rate) + 1;
+		double low, high;
+		if (b && av_seek_frame(
+			     d.format, d.stream,
+			     av_rescale_q(at, AV_TIME_BASE_Q, s->time_base),
+			     AVSEEK_FLAG_BACKWARD) < 0)
+			break;
+		avcodec_flush_buffers(d.codec);
+		extent(&d, &want, &low, &high);
+		media->wave[2 * (size_t)b] = (float)low;
+		media->wave[2 * (size_t)b + 1] = (float)high;
+		loudest = -low > loudest ? -low : loudest;
+		loudest = high > loudest ? high : loudest;
+		media->wave_frames = 2 * (size_t)b + 2;
+	}
+	for (size_t f = 0; f < media->wave_frames && loudest > 0; f++)
+		media->wave[f] = (float)(media->wave[f] / loudest);
+	close_decoder(&d);
+}
+
 static bool load_audio(files_media *media, decoder *d, const char *path)
 {
 	int stream =
@@ -330,6 +421,7 @@ static bool load_audio(files_media *media, decoder *d, const char *path)
 		return false;
 	media->audio = true;
 	describe_audio(media, d, stream);
+	waveform(media, path);
 	if (!embedded_cover(media, d)) {
 		free(media->pixels);
 		media->pixels = NULL;

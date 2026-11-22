@@ -184,10 +184,10 @@ static void test_preview(void)
 	files_preview_build(&p, path, 40, true);
 	CHECK(!p.has_media && p.media.pixels == NULL);
 	CHECK(p.doc.line_count == 1);
-	/* A sound without a cover is its description, as text. */
+	/* A sound without a cover is its description and its waveform. */
 	make_path(path, sizeof(path), "tone.wav");
 	files_preview_build(&p, path, 40, true);
-	CHECK(!p.has_media && p.media.audio);
+	CHECK(p.has_media && p.media.audio);
 	CHECK(p.doc.line_count == 5);
 	files_preview_free(&p);
 }
