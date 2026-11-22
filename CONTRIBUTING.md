@@ -13,8 +13,8 @@ its terms.
 
 You need a C11 compiler (gcc or clang), a C++11 compiler (g++ or
 clang++), GNU `make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic
-(from `file`), `libarchive`, `ffmpeg`,
-[ctui](https://github.com/goabonga/ctui) >= 0.2.0, Python 3, `clang-format`
+(from `file`), `libarchive`, `ffmpeg`, GNU `source-highlight` with the Boost
+headers, [ctui](https://github.com/goabonga/ctui) >= 0.2.0, Python 3, `clang-format`
 and `clang-tidy`. The ctui installation must provide `ctui.pc`; set
 `PKG_CONFIG_PATH` if it is installed under a custom prefix.
 

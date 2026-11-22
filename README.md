@@ -12,7 +12,8 @@ a status bar.
 
 A C11 compiler (gcc or clang), a C++11 compiler (g++ or clang++), GNU
 `make`, `pkg-config`, `ncursesw`, `json-c`, `toml11`, libmagic (from `file`),
-`libarchive`, `ffmpeg` and [ctui](https://github.com/goabonga/ctui) >= 0.2.0,
+`libarchive`, `ffmpeg`, GNU `source-highlight` (with the Boost headers to
+build) and [ctui](https://github.com/goabonga/ctui) >= 0.2.0,
 whose installation must provide `ctui.pc` (set `PKG_CONFIG_PATH` for a custom
 prefix). The terminal tests need Python 3.
 
@@ -47,10 +48,15 @@ holds two tabs about the selected entry:
   symbolic link, its permissions and owner, and when it was last modified,
   accessed and changed.
 - **Preview**: the start of a file, as text, or as a hex dump when libmagic
-  finds it binary; the entries of an archive read by libarchive (zip, tar
-  and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes;
-  an image, or a frame taken at a tenth of a video, decoded by ffmpeg, with
-  its format, size, duration and streams; or the entries of a folder, folders
+  finds it binary. Source code is coloured by GNU source-highlight, in the
+  colours editor gives comments, strings, keywords, numbers and
+  preprocessor lines; its language comes from the name of the file (about
+  110 languages: C, Python, shell, Rust, Go, JavaScript, Makefile...), else
+  from its first line (`#!/usr/bin/env python3`, a mode line, `<?xml`).
+  Other files show the entries of an archive read by libarchive (zip, tar
+  and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes,
+  or an image or a frame taken at a tenth of a video, decoded by ffmpeg, with
+  its format, size, duration and streams. A folder shows its entries, folders
   first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
   it has them, and half blocks elsewhere, inside tmux for instance (see
   `graphics` in the [configuration](#configuration)); ffmpeg
