@@ -30,7 +30,9 @@ HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
 APP_SOURCES := $(sort $(wildcard src/*.c))
-LIB_OBJ := $(filter-out $(BUILD)/main.o,$(APP_SOURCES:src/%.c=$(BUILD)/%.o)) $(BUILD)/toml_bridge.o
+CXX_SOURCES := $(sort $(wildcard src/*.cpp))
+LIB_OBJ := $(filter-out $(BUILD)/main.o,$(APP_SOURCES:src/%.c=$(BUILD)/%.o)) \
+	$(CXX_SOURCES:src/%.cpp=$(BUILD)/%.o)
 
 .PHONY: all help test format format-check lint clean install
 
@@ -39,7 +41,7 @@ all: $(BUILD)/files ## Build files (default target).
 $(BUILD)/files: $(BUILD)/main.o $(LIB_OBJ)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-$(BUILD)/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)
+$(BUILD)/%.o: src/%.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
@@ -66,7 +68,7 @@ $(BUILD)/test $(BUILD)/test/unit:
 $(BUILD)/test/%.o: src/%.c $(HEADERS) | $(BUILD)/test
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_FLAGS) -c -o $@ $<
 
-$(BUILD)/test/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)/test
+$(BUILD)/test/%.o: src/%.cpp $(HEADERS) | $(BUILD)/test
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(TEST_FLAGS) -c -o $@ $<
 
 $(BUILD)/test/unit/%.o: tests/%.c $(HEADERS) | $(BUILD)/test/unit
@@ -86,7 +88,7 @@ format-check: ## Check the formatting without modifying files.
 
 lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 $(CPPFLAGS)
-	clang-tidy --quiet src/toml_bridge.cpp -- -std=c++11 $(CPPFLAGS)
+	clang-tidy --quiet $(CXX_SOURCES) -- -std=c++11 $(CPPFLAGS)
 
 install: all ## Install files and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/files $(DESTDIR)$(PREFIX)/bin/files
@@ -101,7 +103,7 @@ help: ## Show the targets and the build options.
 	@printf '\nOptions:\n'
 	@printf '  %-14s %s\n' \
 		'CC' 'C compiler (default: cc).' \
-		'CXX' 'C++ compiler for toml11 (g++, or clang++ with CC=clang).' \
+		'CXX' 'C++ compiler of the bridges (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
 		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
 		'CPPFLAGS' 'Preprocessor flags; the dependency flags are added.' \
