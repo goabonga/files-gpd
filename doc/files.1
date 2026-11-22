@@ -1,0 +1,49 @@
+.\" -*- coding: utf-8 -*-
+.\" SPDX-License-Identifier: MIT
+.\" Copyright (c) 2026 Chris <goabonga@pm.me>
+.TH FILES 1 "2026-11-20" "files" "User Commands"
+.SH "NAME"
+files \- terminal file manager using ctui
+.SH "SYNOPSIS"
+.B files
+.RI [ folder ]
+.br
+.B files \-\-help
+.br
+.B files \-\-version
+.SH "DESCRIPTION"
+files browses \fIfolder\fR (default: the current one) as a tree of its
+entries, folders first, whose folders expand and collapse in place.
+.SH "OPTIONS"
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print the usage and exit.
+.TP
+\fB\-\-version\fR
+Print the version and exit.
+.SH "KEYS"
+.TP
+\fBUp\fR, \fBk\fR / \fBDown\fR, \fBj\fR
+Select the previous or next entry.
+.TP
+\fBPageUp\fR, \fBPageDown\fR
+Move one page up or down.
+.TP
+\fBHome\fR, \fBEnd\fR
+Select the first or last entry.
+.TP
+\fBEnter\fR, \fBRight\fR, \fBl\fR
+Expand or collapse the selected folder.
+.TP
+\fBLeft\fR, \fBh\fR
+Collapse the folder or select its parent.
+.TP
+\fBq\fR, \fBCtrl+Q\fR
+Quit.
+.SH "ENVIRONMENT"
+.TP
+\fBCTUI_ASCII\fR
+Draws with ASCII characters only, for a terminal without a UTF\-8
+locale or a Nerd Font.
+.SH "SEE ALSO"
+\fBeditor\fR(1)
