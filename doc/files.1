@@ -18,6 +18,11 @@ files \- terminal file manager using ctui
 .SH "DESCRIPTION"
 files browses \fIfolder\fR (default: the current one) as a tree of its
 entries, folders first, whose folders expand and collapse in place.
+On a terminal of 80 columns or more, the details of the selected entry
+are shown beside the tree: its name and kind, its MIME type and
+charset as detected by libmagic, its size (the number of entries for a
+folder), the target of a symbolic link, its permissions and owner, and
+when it was last modified, accessed and changed.
 .SH "OPTIONS"
 .TP
 \fB\-\-help\fR, \fB\-h\fR
@@ -106,4 +111,4 @@ locale or a Nerd Font.
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
 .SH "SEE ALSO"
-\fBeditor\fR(1)
+\fBeditor\fR(1), \fBfile\fR(1)
