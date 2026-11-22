@@ -32,6 +32,9 @@ The start of a file, as text, or as a hex dump when libmagic finds it
 binary; the entries of a folder, folders first.
 Only regular files are read, at most 16 KiB of them, so a pipe or a
 device never blocks the preview.
+.PP
+A tab longer than the screen scrolls by half a page (see \fBKEYS\fR)
+and starts again at the top when another entry is selected.
 .SH "OPTIONS"
 .TP
 \fB\-\-help\fR, \fB\-h\fR
@@ -67,6 +70,9 @@ Collapse the folder or select its parent.
 \fBTab\fR
 Switch between the Info and Preview tabs.
 .TP
+\fBCtrl+D\fR, \fBCtrl+U\fR
+Scroll the tab down or up half a page.
+.TP
 \fBF1\fR, \fB?\fR
 Show the keyboard shortcuts of the current configuration; \fBEsc\fR,
 \fBEnter\fR, \fBq\fR or a click on their close button closes them.
@@ -92,7 +98,7 @@ files \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBhelp\fR, \fBquit\fR)
+Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBscroll_down\fR, \fBscroll_up\fR, \fBhelp\fR, \fBquit\fR)
 to a shortcut or to a list of up to four: a printable character
 (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR,
 \fBUp\fR, \fBDown\fR, \fBLeft\fR, \fBRight\fR, \fBHome\fR, \fBEnd\fR,
