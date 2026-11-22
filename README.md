@@ -60,8 +60,10 @@ holds two tabs about the selected entry:
   Other files show the entries of an archive read by libarchive (zip, tar
   and its compressed forms, 7z, rar, cpio, ISO images...) with their sizes,
   or an image or a frame taken at a tenth of a video, decoded by ffmpeg, with
-  its format, size, duration and streams. A folder shows its entries, folders
-  first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
+  its format, size, duration and streams. A sound (MP3, FLAC, Ogg Vorbis,
+  Opus, AAC, WAV...) shows its format, its tags (title, artist, album, date,
+  genre, track...), its duration, and its codec, rate, channels, depth and
+  bit rate. A folder shows its entries, folders first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
   it has them, and half blocks elsewhere, inside tmux for instance (see
   `graphics` in the [configuration](#configuration)); ffmpeg
   only ever reads them as local files. Only regular
