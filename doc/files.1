@@ -42,6 +42,9 @@ comes from the name of the file (about 110 languages: C, Python, shell,
 Rust, Go, JavaScript, Makefile...), else from its first line
 (\fB#!/usr/bin/env python3\fR, a mode line,
 \fB<?xml\fR).
+files adds YAML (\fB.yaml\fR, \fB.yml\fR, \fB.clang\-format\fR,
+\fB.clang\-tidy\fR) and TOML (\fB.toml\fR) with definitions of its
+own (see \fBFILES\fR).
 .IP
 Pictures use the terminal's own pixels (Kitty graphics or Sixel) when it
 has them, and half blocks elsewhere, inside tmux for instance
@@ -162,10 +165,18 @@ locale or a Nerd Font.
 \fBCTUI_IMAGE_PROTOCOL\fR
 \fBkitty\fR, \fBsixel\fR or \fBnone\fR: how pictures are drawn when
 \fBgraphics\fR is \fB"auto"\fR.
+.TP
+\fBFILES_DATADIR\fR
+Another folder for the language definitions of files.
 .SH "FILES"
 .TP
 \fB~/.config/files/config.toml\fR
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
+.TP
+\fBPREFIX/share/files/\fR
+The YAML and TOML definitions of files and their \fBlang.map\fR, found
+beside the program (\fB../share/files\fR, or \fB../data\fR when run from
+the build folder) unless \fBFILES_DATADIR\fR names another folder.
 .SH "SEE ALSO"
 \fBeditor\fR(1), \fBfile\fR(1), \fBbsdtar\fR(1), \fBffmpeg\fR(1), \fBsource\-highlight\fR(1)
