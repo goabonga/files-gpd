@@ -1,0 +1,20 @@
+# TOML for files, in the elements of GNU source-highlight.
+
+string delim "\"\"\"" "\"\"\"" escape "\\" multiline
+string delim "'''" "'''" multiline
+string delim "\"" "\"" escape "\\"
+string delim "'" "'"
+
+comment start "#"
+
+# Tables and arrays of tables.
+preproc = '^[[:space:]]*\[\[?[^]#]*\]\]?'
+
+# Keys, bare, dotted or quoted, before "=".
+keyword = '^[[:space:]]*[[:alnum:]_.\-"\x27 ]*[[:alnum:]_\-"\x27](?=[[:space:]]*=)'
+
+# Booleans, dates and times, numbers.
+number = '\<(true|false)\>'
+number = '\<[[:digit:]]{4}-[[:digit:]]{2}-[[:digit:]]{2}([Tt ][[:digit:]]{2}:[[:digit:]]{2}(:[[:digit:]]{2}(\.[[:digit:]]+)?)?([Zz]|[+-][[:digit:]]{2}:[[:digit:]]{2})?)?'
+number = '\<[[:digit:]]{2}:[[:digit:]]{2}:[[:digit:]]{2}(\.[[:digit:]]+)?'
+number = '(?<![[:alnum:]_.])[+-]?(0x[[:xdigit:]_]+|0o[0-7_]+|0b[01_]+|inf|nan|[[:digit:]][[:digit:]_]*(\.[[:digit:]_]+)?([eE][+-]?[[:digit:]_]+)?)(?![[:alnum:]_.:-])'

@@ -1,0 +1,6 @@
+# The languages files adds to those of GNU source-highlight.
+yaml = yaml.lang
+yml = yaml.lang
+clang-format = yaml.lang
+clang-tidy = yaml.lang
+toml = toml.lang

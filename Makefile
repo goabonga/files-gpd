@@ -27,6 +27,7 @@ CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic -Werror
 PREFIX  ?= /usr/local
 PYTHON  ?= python3
 SANITIZE ?= address,undefined
+LANGUAGES := $(sort $(wildcard data/*.lang)) data/lang.map
 SOURCES := $(wildcard src/*.c src/*.cpp include/*.h tests/*.c tests/*.h)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
@@ -61,8 +62,8 @@ TEST_LIB_OBJ := $(LIB_OBJ:$(BUILD)/%=$(BUILD)/test/%)
 UNIT_TESTS := $(patsubst tests/%.c,$(BUILD)/test/%,$(sort $(wildcard tests/test_*.c)))
 
 test: $(UNIT_TESTS) $(BUILD)/test/files ## Run the unit and terminal tests.
-	@for t in $(UNIT_TESTS); do echo "$$t"; $$t || exit 1; done
-	$(PYTHON) tests/test_files.py $(BUILD)/test/files
+	@for t in $(UNIT_TESTS); do echo "$$t"; FILES_DATADIR=$(CURDIR)/data $$t || exit 1; done
+	FILES_DATADIR=$(CURDIR)/data $(PYTHON) tests/test_files.py $(BUILD)/test/files
 
 $(BUILD)/test $(BUILD)/test/unit:
 	mkdir -p $@
@@ -92,9 +93,10 @@ lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 $(CPPFLAGS)
 	clang-tidy --quiet $(CXX_SOURCES) -- -std=c++11 $(CPPFLAGS)
 
-install: all ## Install files and its manual page under PREFIX, honouring DESTDIR.
+install: all ## Install files, its manual page and its language definitions under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/files $(DESTDIR)$(PREFIX)/bin/files
 	install -Dm644 doc/files.1 $(DESTDIR)$(PREFIX)/share/man/man1/files.1
+	install -Dm644 $(LANGUAGES) -t $(DESTDIR)$(PREFIX)/share/files
 
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)

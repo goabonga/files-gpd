@@ -1,0 +1,21 @@
+# YAML for files, in the elements of GNU source-highlight.
+
+# A comment starts a line or follows a blank.
+comment = '(?<![^[:space:]])#.*$'
+
+string delim "\"" "\"" escape "\\"
+string delim "'" "'"
+
+# Document markers and directives, anchors, aliases and tags.
+preproc = '^(---|\.\.\.)(?=[[:space:]]|$)'
+preproc = '^%[[:alpha:]]+.*$'
+preproc = '(?<![^[:space:][,{])[&*][^[:space:],\[\]{}]+'
+preproc = '(?<![^[:space:][,{])![^[:space:],\[\]{}]*'
+
+# The key of a mapping, before ": " or ":" at the end of the line.
+keyword = '[^[:space:]#\x27"\-?:,\[\]{}][^#:]*(?=:([[:space:]]|$))'
+keyword = '[^[:space:]#\x27"?:,\[\]{}](?=:([[:space:]]|$))'
+
+# Constants: booleans, null, numbers.
+number = '(?<![^[:space:][,:])(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|null|Null|NULL|~)(?=[[:space:],\]}]|$)'
+number = '(?<![^[:space:][,:])[+-]?(0x[[:xdigit:]]+|0o[0-7]+|([[:digit:]][[:digit:]_]*)?\.?[[:digit:]]+([eE][+-]?[[:digit:]]+)?|\.(inf|Inf|INF|nan|NaN|NAN))(?=[[:space:],\]}]|$)'
