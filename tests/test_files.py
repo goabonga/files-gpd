@@ -7,6 +7,7 @@ import contextlib
 import fcntl
 import os
 import pty
+import re
 import select
 import shutil
 import signal
@@ -93,6 +94,7 @@ class FilesTests(unittest.TestCase):
     def session(self, *args, exit_key=b"q", **env):
         master, slave = pty.openpty()
         self.screens[master] = Screen()
+        self.output[master] = b""
         self.resize(slave, 24, 80)
         before = termios.tcgetattr(slave)
         process = subprocess.Popen([BINARY, *args], cwd=self.root, stdin=slave, stdout=slave,
@@ -287,6 +289,21 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"beta.png")
             os.write(master, b"jj" + TAB)
             self.read_until(master, b"png image, 16x8")
+
+    def test_graphics_setting(self):
+        (self.root / "beta.txt").unlink()
+        (self.root / "beta.png").write_bytes(self.png(16, 8, (255, 0, 0)))
+        sixel = re.compile(rb"\x1bP[0-9;]*q")
+        for graphics, pixels in (("sixel", True), ("none", False)):
+            with self.subTest(graphics=graphics):
+                self.write_config(f'[preview]\ngraphics = "{graphics}"\n')
+                with self.session(TERM="xterm-256color", CTUI_IMAGE_PROTOCOL="kitty") as (master, _, _):
+                    self.read_until(master, b"beta.png")
+                    os.write(master, b"jj" + TAB)
+                    self.read_until(master, b"png image, 16x8")
+                    self.settle(master)
+                    self.assertEqual(bool(sixel.search(self.output[master])), pixels)
+                    self.assertNotIn(b"\x1b_G", self.output[master])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
     def test_video_preview(self):

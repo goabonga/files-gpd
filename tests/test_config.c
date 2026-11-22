@@ -55,6 +55,7 @@ static void test_defaults(void)
 	CHECK(files_config_action(&c, 'x') == FILES_ACT_COUNT);
 	CHECK(strcmp(c.bindings[FILES_ACT_QUIT].label, "q / Ctrl+Q") == 0);
 	CHECK(c.foreground == -1 && c.background == -1);
+	CHECK(c.graphics == FILES_GRAPHICS_AUTO);
 }
 
 static void test_missing_file(void)
@@ -132,6 +133,42 @@ static void test_help_binding(void)
 	CHECK(strcmp(c.bindings[FILES_ACT_HELP].label, "Disabled") == 0);
 }
 
+static void test_graphics(void)
+{
+	static const char *const names[] = {"auto", "kitty", "sixel", "none"};
+	files_config c;
+	char text[64], error[256] = "";
+
+	for (int g = 0; g < FILES_GRAPHICS_COUNT; g++) {
+		snprintf(text, sizeof(text), "[preview]\ngraphics = \"%s\"\n",
+			 names[g]);
+		CHECK(load(text, &c, error, sizeof(error)));
+		CHECK(c.graphics == (files_graphics)g);
+		CHECK(strcmp(files_config_graphics_name(c.graphics),
+			     names[g]) == 0);
+	}
+	CHECK(!load("[preview]\ngraphics = \"iterm\"\n", &c, error,
+		    sizeof(error)));
+	CHECK(strstr(error, "graphics: expected \"auto\"") != NULL);
+	CHECK(!load("[preview]\ngraphics = 1\n", &c, error, sizeof(error)));
+	CHECK(!load("[preview]\nzoom = 2\n", &c, error, sizeof(error)));
+	CHECK(strstr(error, "zoom: unknown preview setting") != NULL);
+	CHECK(!load("preview = 1\n", &c, error, sizeof(error)));
+
+	/* auto keeps the variable the user set; the others replace it. */
+	setenv("CTUI_IMAGE_PROTOCOL", "kitty", 1);
+	files_config_default(&c);
+	files_config_apply_graphics(&c);
+	CHECK(strcmp(getenv("CTUI_IMAGE_PROTOCOL"), "kitty") == 0);
+	c.graphics = FILES_GRAPHICS_SIXEL;
+	files_config_apply_graphics(&c);
+	CHECK(strcmp(getenv("CTUI_IMAGE_PROTOCOL"), "sixel") == 0);
+	c.graphics = FILES_GRAPHICS_NONE;
+	files_config_apply_graphics(&c);
+	CHECK(strcmp(getenv("CTUI_IMAGE_PROTOCOL"), "none") == 0);
+	unsetenv("CTUI_IMAGE_PROTOCOL");
+}
+
 static void test_dump_is_valid(void)
 {
 	files_config c, defaults;
@@ -147,6 +184,7 @@ static void test_dump_is_valid(void)
 	files_config_default(&defaults);
 	CHECK(memcmp(c.bindings, defaults.bindings, sizeof(c.bindings)) == 0);
 	CHECK(memcmp(&c.palette, &defaults.palette, sizeof(c.palette)) == 0);
+	CHECK(c.graphics == defaults.graphics);
 }
 
 int main(void)
@@ -163,6 +201,7 @@ int main(void)
 	test_overrides();
 	test_errors();
 	test_help_binding();
+	test_graphics();
 	test_dump_is_valid();
 	unlink(path);
 	rmdir(folder);
