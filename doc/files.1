@@ -18,11 +18,20 @@ files \- terminal file manager using ctui
 .SH "DESCRIPTION"
 files browses \fIfolder\fR (default: the current one) as a tree of its
 entries, folders first, whose folders expand and collapse in place.
-On a terminal of 80 columns or more, the details of the selected entry
-are shown beside the tree: its name and kind, its MIME type and
-charset as detected by libmagic, its size (the number of entries for a
-folder), the target of a symbolic link, its permissions and owner, and
-when it was last modified, accessed and changed.
+On a terminal of 80 columns or more, two tabs beside the tree describe
+the selected entry.
+.TP
+\fBInfo\fR
+Its name and kind, its MIME type and charset as detected by libmagic,
+its size (the number of entries for a folder), the target of a symbolic
+link, its permissions and owner, and when it was last modified, accessed
+and changed.
+.TP
+\fBPreview\fR
+The start of a file, as text, or as a hex dump when libmagic finds it
+binary; the entries of a folder, folders first.
+Only regular files are read, at most 16 KiB of them, so a pipe or a
+device never blocks the preview.
 .SH "OPTIONS"
 .TP
 \fB\-\-help\fR, \fB\-h\fR
@@ -55,6 +64,9 @@ Expand or collapse the selected folder.
 \fBLeft\fR, \fBh\fR
 Collapse the folder or select its parent.
 .TP
+\fBTab\fR
+Switch between the Info and Preview tabs.
+.TP
 \fBF1\fR, \fB?\fR
 Show the keyboard shortcuts of the current configuration; \fBEsc\fR,
 \fBEnter\fR, \fBq\fR or a click on their close button closes them.
@@ -79,7 +91,7 @@ files \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBhelp\fR, \fBquit\fR)
+Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBhelp\fR, \fBquit\fR)
 to a shortcut or to a list of up to four: a printable character
 (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR,
 \fBUp\fR, \fBDown\fR, \fBLeft\fR, \fBRight\fR, \fBHome\fR, \fBEnd\fR,
