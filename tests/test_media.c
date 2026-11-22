@@ -50,6 +50,58 @@ static void write_text(const char *name, const char *text)
 	}
 }
 
+static void put16(FILE *f, unsigned v)
+{
+	fputc((int)(v & 0xffu), f);
+	fputc((int)(v >> 8u & 0xffu), f);
+}
+
+static void put32(FILE *f, unsigned long v)
+{
+	put16(f, (unsigned)(v & 0xffffu));
+	put16(f, (unsigned)(v >> 16u & 0xffffu));
+}
+
+/* Two seconds of 8 kHz mono 16-bit PCM, a 440 Hz tone and then silence,
+ * titled "Song" by "Band" in its LIST INFO chunk. */
+static void write_wav(const char *name)
+{
+	static const char info[] = "INFOINAM\6\0\0\0Song\0\0"
+				   "IART\6\0\0\0Band\0\0";
+	const unsigned long rate = 8000, samples = 2 * rate;
+	const unsigned long info_size = sizeof(info) - 1;
+	char path[160];
+	FILE *f;
+
+	make_path(path, sizeof(path), name);
+	f = fopen(path, "wb");
+	CHECK(f != NULL);
+	if (!f)
+		return;
+	fputs("RIFF", f);
+	put32(f, 4 + 8 + 16 + 8 + info_size + 8 + samples * 2);
+	fputs("WAVEfmt ", f);
+	put32(f, 16);
+	put16(f, 1); /* PCM */
+	put16(f, 1);
+	put32(f, rate);
+	put32(f, rate * 2);
+	put16(f, 2);
+	put16(f, 16);
+	fputs("LIST", f);
+	put32(f, info_size);
+	fwrite(info, 1, info_size, f);
+	fputs("data", f);
+	put32(f, samples * 2);
+	for (unsigned long i = 0; i < samples; i++) {
+		/* A square wave keeps it free of libm: 440 Hz is ~18 samples.
+		 */
+		int v = i < rate ? ((i / 9) % 2 ? 26000 : -26000) : 0;
+		put16(f, (unsigned)v & 0xffffu);
+	}
+	fclose(f);
+}
+
 static void test_image(void)
 {
 	char path[160];
@@ -84,6 +136,27 @@ static void test_only_files(void)
 	CHECK(m.pixels == NULL && m.line_count == 0);
 }
 
+static void test_sound(void)
+{
+	char path[160];
+	files_media m;
+
+	write_wav("tone.wav");
+	make_path(path, sizeof(path), "tone.wav");
+	CHECK(files_media_load(&m, path));
+	CHECK(m.audio && !m.video && m.pixels == NULL);
+	CHECK(m.line_count == 5);
+	CHECK(strcmp(m.lines[0], "WAV / WAVE (Waveform Audio)") == 0);
+	CHECK(strcmp(m.lines[1], "Title        Song") == 0);
+	CHECK(strcmp(m.lines[2], "Artist       Band") == 0);
+	CHECK(strcmp(m.lines[3], "Duration 00:00:02") == 0);
+	CHECK(strcmp(m.lines[4],
+		     "Audio pcm_s16le, 8000 Hz, 1 channels, 16 bits, "
+		     "128 kb/s") == 0);
+	files_media_free(&m);
+	CHECK(!m.audio && m.line_count == 0);
+}
+
 static void test_preview(void)
 {
 	char path[160];
@@ -101,19 +174,26 @@ static void test_preview(void)
 	files_preview_build(&p, path, 40, true);
 	CHECK(!p.has_media && p.media.pixels == NULL);
 	CHECK(p.doc.line_count == 1);
+	/* A sound without a cover is its description, as text. */
+	make_path(path, sizeof(path), "tone.wav");
+	files_preview_build(&p, path, 40, true);
+	CHECK(!p.has_media && p.media.audio);
+	CHECK(p.doc.line_count == 5);
 	files_preview_free(&p);
 }
 
 int main(void)
 {
 	static const char *const names[] = {"picture.ppm", "http:example.ppm",
-					    "notes.txt", "drawing.svg"};
+					    "notes.txt", "drawing.svg",
+					    "tone.wav"};
 	char path[160];
 
 	if (!mkdtemp(root))
 		return 1;
 	test_image();
 	test_only_files();
+	test_sound();
 	test_preview();
 	files_mime_close();
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {

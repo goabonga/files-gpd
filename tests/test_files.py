@@ -20,6 +20,7 @@ import termios
 import time
 import tomllib
 import unittest
+import wave
 import zlib
 import zipfile
 from pathlib import Path
@@ -328,6 +329,20 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"jj" + TAB)
             self.read_until(master, b"Duration 00:00:02")
             self.read_until(master, b"Video mpeg4 64x48, 10.00 fps")
+
+    def test_audio_preview(self):
+        (self.root / "beta.txt").unlink()
+        with wave.open(str(self.root / "beta.wav"), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes(b"\x00\x10" * 2 * 8000 * 3)
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.wav")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"WAV / WAVE (Waveform Audio)")
+            self.read_until(master, b"Duration 00:00:03")
+            self.read_until(master, b"Audio pcm_s16le, 8000 Hz, 2 channe...")
 
     def test_configured_panel_key(self):
         self.write_config('[keybindings]\nswitch_panel = "p"\n')
