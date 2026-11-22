@@ -37,8 +37,8 @@ void files_preview_free(files_preview *preview);
  * (coloured by GNU source-highlight when its language is known) or
  * as a hex dump fitting in width columns when libmagic finds it binary, or
  * the entries of a folder, folders first; an image or a video holds the
- * picture ffmpeg decodes, with its caption as text, and a sound its format,
- * tags, duration and stream. Anything else, links included, is not
+ * picture ffmpeg decodes, with its caption as text, and a sound its cover,
+ * format, tags, duration and stream. Anything else, links included, is not
  * opened. unicode keeps non-ASCII text as is; otherwise each such
  * character becomes one ASCII cell.
  */

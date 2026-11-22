@@ -3,6 +3,7 @@
 
 #include "media.h"
 
+#include <dirent.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/imgutils.h>
@@ -12,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define MAX_PACKETS 512 /* read before giving up on a picture */
 
@@ -245,7 +247,81 @@ static bool has_picture(const decoder *d)
 		 (unsigned)AV_DISPOSITION_ATTACHED_PIC);
 }
 
-static bool load_audio(files_media *media, decoder *d)
+/* The cover a sound holds (an attached picture of mp3, FLAC, MP4...). */
+static bool embedded_cover(files_media *media, decoder *d)
+{
+	if (!open_decoder(d, AVMEDIA_TYPE_VIDEO))
+		return false;
+	const AVPacket *cover = &d->format->streams[d->stream]->attached_pic;
+	if (cover->size <= 0 || avcodec_send_packet(d->codec, cover) < 0)
+		return false;
+	avcodec_send_packet(d->codec, NULL); /* drain */
+	return avcodec_receive_frame(d->codec, d->frame) >= 0 &&
+	       convert(media, d->frame);
+}
+
+static bool load_picture(files_media *media, decoder *d);
+
+/* The picture of the image at path into media, its caption left alone. */
+static bool picture_file(files_media *media, const char *path)
+{
+	decoder d = {0};
+	files_media picture = {0};
+	bool ok = open_input(&d, path) && has_picture(&d) &&
+		  load_picture(&picture, &d) && !picture.video;
+
+	close_decoder(&d);
+	if (ok) {
+		media->pixels = picture.pixels;
+		media->width = picture.width;
+		media->height = picture.height;
+	} else {
+		free(picture.pixels);
+	}
+	return ok;
+}
+
+/* cover.jpg, folder.png, front.webp... beside the sound, whatever their
+ * case, in the order of the names. */
+static bool folder_cover(files_media *media, const char *path)
+{
+	static const char *const names[] = {"cover", "folder", "front",
+					    "album"};
+	static const char *const types[] = {".jpg", ".jpeg", ".png", ".webp"};
+	const char *slash = strrchr(path, '/');
+	char folder[4096], found[4352];
+	int length = slash ? (int)(slash - path) : 1;
+
+	snprintf(folder, sizeof(folder), "%.*s", length,
+		 slash ? (slash == path ? "/" : path) : ".");
+	for (size_t n = 0; n < sizeof(names) / sizeof(names[0]); n++) {
+		DIR *dir = opendir(folder);
+		bool ok = false;
+		if (!dir)
+			return false;
+		for (struct dirent *e = readdir(dir); !ok && e;
+		     e = readdir(dir)) {
+			size_t stem = strlen(names[n]);
+			if (strncasecmp(e->d_name, names[n], stem) != 0)
+				continue;
+			for (size_t t = 0; t < sizeof(types) / sizeof(types[0]);
+			     t++)
+				if (strcasecmp(e->d_name + stem, types[t]) ==
+				    0) {
+					snprintf(found, sizeof(found), "%s/%s",
+						 folder, e->d_name);
+					ok = picture_file(media, found);
+					break;
+				}
+		}
+		closedir(dir);
+		if (ok)
+			return true;
+	}
+	return false;
+}
+
+static bool load_audio(files_media *media, decoder *d, const char *path)
 {
 	int stream =
 	    av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
@@ -254,6 +330,12 @@ static bool load_audio(files_media *media, decoder *d)
 		return false;
 	media->audio = true;
 	describe_audio(media, d, stream);
+	if (!embedded_cover(media, d)) {
+		free(media->pixels);
+		media->pixels = NULL;
+		media->width = media->height = 0;
+		folder_cover(media, path);
+	}
 	return true;
 }
 
@@ -280,8 +362,9 @@ bool files_media_load(files_media *media, const char *path)
 
 	memset(media, 0, sizeof(*media));
 	av_log_set_level(AV_LOG_QUIET); /* nothing may reach the terminal */
-	ok = open_input(&d, path) && (has_picture(&d) ? load_picture(media, &d)
-						      : load_audio(media, &d));
+	ok = open_input(&d, path) &&
+	     (has_picture(&d) ? load_picture(media, &d)
+			      : load_audio(media, &d, path));
 	close_decoder(&d);
 	if (!ok)
 		files_media_free(media);

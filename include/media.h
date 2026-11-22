@@ -12,7 +12,7 @@
 
 /* A picture decoded by ffmpeg and what was learnt about its file. */
 typedef struct files_media {
-	/* RGB, width * 3 bytes a row; NULL for a sound. */
+	/* RGB, width * 3 bytes a row; NULL for a sound without a cover. */
 	unsigned char *pixels;
 	int width, height;
 	bool video;
@@ -26,7 +26,9 @@ typedef struct files_media {
  * Decodes the picture of the image or video at path with ffmpeg (a video
  * gives its frame at a tenth of its duration), scaled down to at most
  * FILES_MEDIA_MAX_PIXELS on its longest side. A sound (a file whose only
- * picture, if any, is a cover) gives its description only. Only the file
+ * picture, if any, is a cover) gives its description and its cover: the
+ * picture it holds, else cover, folder, front or album .jpg, .jpeg, .png or
+ * .webp beside it, whatever their case; none without one. Only the file
  * protocol is used. False, with media empty, when path holds neither.
  */
 bool files_media_load(files_media *media, const char *path);
