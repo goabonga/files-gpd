@@ -1,7 +1,7 @@
 .\" -*- coding: utf-8 -*-
 .\" SPDX-License-Identifier: MIT
 .\" Copyright (c) 2026 Chris <goabonga@pm.me>
-.TH FILES 1 "2026-11-20" "files" "User Commands"
+.TH FILES 1 "2026-11-22" "files" "User Commands"
 .SH "NAME"
 files \- terminal file manager using ctui
 .SH "SYNOPSIS"
@@ -38,7 +38,8 @@ Only regular files are read, at most 16 KiB of them, so a pipe or a
 device never blocks the preview.
 .IP
 Pictures use the terminal's own pixels (Kitty graphics or Sixel) when it
-has them, and half blocks elsewhere, inside tmux for instance;
+has them, and half blocks elsewhere, inside tmux for instance
+(see \fBgraphics\fR under \fBCONFIGURATION\fR);
 ffmpeg only ever reads them as local files.
 .PP
 A tab longer than the screen scrolls by half a page (see \fBKEYS\fR)
@@ -127,6 +128,16 @@ Sets the ctui palette (\fBbar\fR, \fBdark\fR, \fBsoft\fR, \fBinactive\fR,
 \fBbackground\fR of the tree, each as an xterm\-256 index (\fB\-1\fR is
 the terminal default), a colour name (\fBred\fR, \fBbright_blue\fR,
 \fBdefault\fR) or \fB#RRGGBB\fR.
+.TP
+\fB[preview]\fR
+Sets \fBgraphics\fR, how pictures are drawn:
+\fB"auto"\fR (the default) uses Kitty graphics in kitty, WezTerm and
+ghostty, Sixel in foot, mlterm, contour and iTerm2, and half blocks
+elsewhere and inside tmux or screen; \fB"kitty"\fR the Kitty graphics
+protocol; \fB"sixel"\fR Sixel, for a terminal that has it under a
+generic \fBTERM\fR or a multiplexer that passes it through;
+\fB"none"\fR half blocks only. A value other than \fB"auto"\fR wins
+over \fBCTUI_IMAGE_PROTOCOL\fR.
 .SH "ENVIRONMENT"
 .TP
 \fBXDG_CONFIG_HOME\fR
@@ -135,6 +146,10 @@ The folder of \fBfiles/config.toml\fR; \fB~/.config\fR when unset.
 \fBCTUI_ASCII\fR
 Draws with ASCII characters only, for a terminal without a UTF\-8
 locale or a Nerd Font.
+.TP
+\fBCTUI_IMAGE_PROTOCOL\fR
+\fBkitty\fR, \fBsixel\fR or \fBnone\fR: how pictures are drawn when
+\fBgraphics\fR is \fB"auto"\fR.
 .SH "FILES"
 .TP
 \fB~/.config/files/config.toml\fR
