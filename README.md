@@ -52,7 +52,8 @@ holds two tabs about the selected entry:
   an image, or a frame taken at a tenth of a video, decoded by ffmpeg, with
   its format, size, duration and streams; or the entries of a folder, folders
   first. Pictures use the terminal's own pixels (Kitty graphics or Sixel) when
-  it has them, and half blocks elsewhere, inside tmux for instance; ffmpeg
+  it has them, and half blocks elsewhere, inside tmux for instance (see
+  `graphics` in the [configuration](#configuration)); ffmpeg
   only ever reads them as local files. Only regular
   files are read, at most 16 KiB of them, so a pipe or a device never blocks
   the preview.
@@ -116,6 +117,17 @@ key cannot be bound to two actions.
 `icon_gray`) and the `foreground` and `background` of the tree, each as an
 xterm-256 index (`-1` is the terminal default), a colour name (`red`,
 `bright_blue`, `default`) or `#RRGGBB`.
+
+`[preview]` sets `graphics`, how pictures are drawn:
+
+| Value | Pictures |
+|---|---|
+| `"auto"` (default) | Kitty graphics in kitty, WezTerm and ghostty, Sixel in foot, mlterm, contour and iTerm2, half blocks elsewhere and inside tmux or screen; `CTUI_IMAGE_PROTOCOL=kitty`, `sixel` or `none` overrides the detection |
+| `"kitty"` | the Kitty graphics protocol |
+| `"sixel"` | Sixel, for a terminal that has it under a generic `TERM` (xterm `-ti vt340`, Konsole, Windows Terminal) or a multiplexer that passes it through |
+| `"none"` | half blocks only |
+
+A value other than `"auto"` wins over `CTUI_IMAGE_PROTOCOL`.
 
 [examples/config.toml](examples/config.toml) lists every setting with its
 default value.

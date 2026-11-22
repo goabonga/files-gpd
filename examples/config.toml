@@ -40,3 +40,7 @@ icon_yellow = 221
 icon_orange = 209
 icon_purple = 141
 icon_gray = 250
+
+# pictures: "auto" (as detected), "kitty", "sixel" or "none" (half blocks)
+[preview]
+graphics = "auto"
