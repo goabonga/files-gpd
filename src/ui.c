@@ -181,7 +181,9 @@ static size_t draw_tab(files_view *v, int y, int x, int width, int rows,
 	if (v->tabs.selected == PANEL_PREVIEW) {
 		/* Two columns of margin, like the rows of the Info tab. */
 		ctui_rt_view view = {.ellipsis = true, .top = top};
+		ctui_style_begin(&v->config.preview_style);
 		ctui_rt_draw(&v->preview.doc, &view, y, x + 2, width - 2, rows);
+		ctui_style_end();
 		return ctui_rt_height(&v->preview.doc, width - 2, false);
 	}
 	ctui_panel_layout layout;

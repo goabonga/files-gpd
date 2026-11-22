@@ -16,8 +16,10 @@ ARCHIVE_CFLAGS = $(shell $(PKG_CONFIG) --cflags libarchive)
 ARCHIVE_LIBS = $(shell $(PKG_CONFIG) --libs libarchive)
 AV_CFLAGS = $(shell $(PKG_CONFIG) --cflags libavformat libavcodec libswscale libavutil)
 AV_LIBS = $(shell $(PKG_CONFIG) --libs libavformat libavcodec libswscale libavutil)
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS) $(AV_CFLAGS)
-LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS) $(AV_LIBS)
+HIGHLIGHT_CFLAGS = $(shell $(PKG_CONFIG) --cflags source-highlight)
+HIGHLIGHT_LIBS = $(shell $(PKG_CONFIG) --libs source-highlight)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS) $(AV_CFLAGS) $(HIGHLIGHT_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS) $(AV_LIBS) $(HIGHLIGHT_LIBS)
 CFLAGS  ?= -O2
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
 CXXFLAGS ?= -O2

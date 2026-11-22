@@ -3,6 +3,7 @@
 
 #include "preview.h"
 #include "archive_list.h"
+#include "highlight.h"
 #include "info.h"
 #include "media.h"
 #include "mime.h"
@@ -23,6 +24,15 @@
 #define TEXT_CAP                                                               \
 	((size_t)4 * FILES_PREVIEW_BYTES + (size_t)64 * FILES_PREVIEW_LINES)
 #define SPAN_CAP ((size_t)8 * FILES_PREVIEW_LINES)
+
+const int files_syntax_pairs[FILES_SYNTAX_COUNT] = {
+    [FILES_SYNTAX_PLAIN] = 0,
+    [FILES_SYNTAX_COMMENT] = CTUI_PAIR_GAUGE_EMPTY,
+    [FILES_SYNTAX_STRING] = CTUI_PAIR_GAUGE_YELLOW,
+    [FILES_SYNTAX_KEYWORD] = CTUI_PAIR_GAUGE_RED,
+    [FILES_SYNTAX_NUMBER] = CTUI_PAIR_GAUGE_GREEN,
+    [FILES_SYNTAX_PREPROCESSOR] = CTUI_PAIR_CURSOR,
+};
 
 typedef struct builder {
 	files_preview *out;
@@ -54,13 +64,26 @@ static void span(builder *p, int pair, const char *text)
 	char clean[CTUI_TEXT_MAX];
 	size_t length;
 
-	if (!doc->line_count || doc->span_count == doc->span_cap || !*text)
+	if (!doc->line_count || !*text)
 		return;
 	ctui_sanitize(clean, sizeof(clean), text, p->unicode);
 	length = strlen(clean);
-	if (doc->text_len + length > doc->text_cap)
+	if (doc->text_len + length > doc->text_cap ||
+	    (doc->span_count == doc->span_cap &&
+	     !(doc->lines[doc->line_count - 1].count &&
+	       doc->spans[doc->span_count - 1].pair == pair)))
 		return;
 	memcpy(doc->text + doc->text_len, clean, length);
+	ctui_span *last =
+	    doc->span_count ? &doc->spans[doc->span_count - 1] : NULL;
+	if (doc->lines[doc->line_count - 1].count && last &&
+	    last->pair == pair && !last->attrs &&
+	    last->text + last->len == doc->text + doc->text_len) {
+		/* The same colour goes on: one span. */
+		last->len += length;
+		doc->text_len += length;
+		return;
+	}
 	doc->spans[doc->span_count++] = (ctui_span){
 	    .text = doc->text + doc->text_len, .len = length, .pair = pair};
 	doc->text_len += length;
@@ -74,30 +97,48 @@ static void add(builder *p, const char *text)
 		span(p, 0, text);
 }
 
-/* Copies the line [start, end) with the tabs expanded and the other control
- * characters shown as dots. */
-static void text_line(builder *p, const char *start, const char *end)
+static void highlighted(void *context, files_syntax kind, const char *text,
+			size_t length)
 {
-	char line[CTUI_TEXT_MAX];
+	builder *p = context;
+	char piece[CTUI_TEXT_MAX];
+
+	if (length >= sizeof(piece))
+		length = sizeof(piece) - 1;
+	memcpy(piece, text, length);
+	piece[length] = '\0';
+	span(p, files_syntax_pairs[kind], piece);
+}
+
+/* Copies the line [start, end) with the tabs expanded and the other control
+ * characters shown as dots, in the colours of highlighter when there is
+ * one. */
+static void text_line(builder *p, files_highlighter *highlighter,
+		      const char *start, const char *end)
+{
+	char row[CTUI_TEXT_MAX];
 	size_t n = 0, column = 0;
 
-	for (const char *c = start; c < end && n + TAB_WIDTH < sizeof(line);
+	for (const char *c = start; c < end && n + TAB_WIDTH < sizeof(row);
 	     c++) {
 		unsigned char ch = (unsigned char)*c;
 		if (ch == '\t') {
 			do
-				line[n++] = ' ';
+				row[n++] = ' ';
 			while (++column % TAB_WIDTH);
 		} else if (ch == '\r' && c + 1 == end) {
 			break;
 		} else {
-			line[n++] = ch < 32 || ch == 127 ? '.' : (char)ch;
+			row[n++] = ch < 32 || ch == 127 ? '.' : (char)ch;
 			if ((ch & 0xc0u) != 0x80u)
 				column++;
 		}
 	}
-	line[n] = '\0';
-	add(p, line);
+	row[n] = '\0';
+	if (!highlighter)
+		add(p, row);
+	else if (!full(p) && line(p))
+		files_highlighter_line(highlighter, row, highlighted, p);
 }
 
 /* libmagic decides; without its database, a NUL byte makes data binary. */
@@ -252,11 +293,15 @@ static void file_preview(builder *p, const char *path)
 	}
 	close(fd);
 	const char *text = (const char *)data, *end = text + size;
+	files_highlighter *highlighter =
+	    files_highlighter_new(path, text, size);
 	while (text < end && !full(p)) {
 		const char *eol = memchr(text, '\n', (size_t)(end - text));
-		text_line(p, text, eol ? eol : end);
+		text_line(p, highlighter, text, eol ? eol : end);
 		text = eol ? eol + 1 : end;
 	}
+	if (highlighter)
+		files_highlighter_free(highlighter);
 }
 
 typedef struct name {

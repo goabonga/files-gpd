@@ -2,6 +2,7 @@
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
 #include "config.h"
+#include "preview.h"
 #include "toml_bridge.h"
 
 #include <ctui/terminal.h>
@@ -512,6 +513,19 @@ void files_config_apply(files_config *c)
 	c->style.attr[CTUI_PAIR_CURSOR] =
 	    ctui_attr_color(c->palette.cyan, c->background);
 	bkgd((chtype)' ' | (chtype)c->style.attr[CTUI_PAIR_BODY]);
+	/* The colours editor gives source code. */
+	const int syntax[FILES_SYNTAX_COUNT] = {
+	    [FILES_SYNTAX_PLAIN] = c->foreground,
+	    [FILES_SYNTAX_COMMENT] = c->palette.soft,
+	    [FILES_SYNTAX_STRING] = c->palette.yellow,
+	    [FILES_SYNTAX_KEYWORD] = c->palette.info,
+	    [FILES_SYNTAX_NUMBER] = c->palette.green,
+	    [FILES_SYNTAX_PREPROCESSOR] = c->palette.cyan,
+	};
+	c->preview_style = c->style;
+	for (int k = FILES_SYNTAX_COMMENT; k < FILES_SYNTAX_COUNT; k++)
+		c->preview_style.attr[files_syntax_pairs[k]] =
+		    ctui_attr_color(syntax[k], c->background);
 }
 
 void files_config_apply_graphics(const files_config *c)

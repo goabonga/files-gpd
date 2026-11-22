@@ -48,6 +48,7 @@ typedef struct files_config {
 	files_binding bindings[FILES_ACT_COUNT];
 	ctui_palette palette;
 	ctui_style style;
+	ctui_style preview_style; /* style with the syntax colours */
 	int foreground, background;
 	files_graphics graphics;
 	char path[4096]; /* the file that was read, empty for the defaults */
