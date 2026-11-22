@@ -8,6 +8,7 @@ import fcntl
 import os
 import pty
 import select
+import shutil
 import signal
 import struct
 import subprocess
@@ -101,6 +102,20 @@ class FilesTests(unittest.TestCase):
 
     def footer(self, master):
         return self.screens[master].text().splitlines()[-1]
+
+    def test_install_includes_the_manual_page(self):
+        source = Path(__file__).resolve().parent.parent
+        build = Path(self.directory.name) / "build"
+        stage = Path(self.directory.name) / "stage"
+        build.mkdir()
+        shutil.copy2(BINARY, build / "files")
+        result = subprocess.run(["make", "--no-print-directory", "-o", "all", "install", "BUILD=" + str(build),
+                                 "DESTDIR=" + str(stage), "PREFIX=/usr"], cwd=source, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((stage / "usr/bin/files").read_bytes(), Path(BINARY).read_bytes())
+        page = (stage / "usr/share/man/man1/files.1").read_text()
+        self.assertIn('.TH FILES 1 ', page)
+        self.assertIn('.SH "NAME"', page)
 
     def test_version(self):
         result = self.cli("--version")
