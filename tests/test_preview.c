@@ -69,6 +69,35 @@ static void test_text(void)
 	CHECK(line_is(4, "last"));
 }
 
+/* The kinds of the spans of a line, by their ctui pair. */
+static bool has_pair(size_t row, int pair)
+{
+	const ctui_rt_line *l = &preview.doc.lines[row];
+
+	for (size_t i = 0; i < l->count; i++)
+		if (preview.doc.spans[l->first + i].pair == pair)
+			return true;
+	return false;
+}
+
+static void test_syntax(void)
+{
+	static const char code[] = "/* note */\nint\tx = 7;\n";
+	static const char words[] = "int x = 7;\n";
+
+	write_file("code.c", code, sizeof(code) - 1);
+	CHECK(preview_of("code.c", 40, true) == 2);
+	CHECK(line_is(0, "/* note */"));
+	CHECK(line_is(1, "int x = 7;"));
+	CHECK(has_pair(0, files_syntax_pairs[FILES_SYNTAX_COMMENT]));
+	CHECK(has_pair(1, files_syntax_pairs[FILES_SYNTAX_KEYWORD]));
+	CHECK(has_pair(1, files_syntax_pairs[FILES_SYNTAX_NUMBER]));
+	/* Text without a known language stays plain. */
+	write_file("notes", words, sizeof(words) - 1);
+	CHECK(preview_of("notes", 40, true) == 1);
+	CHECK(preview.doc.span_count == 1 && preview.doc.spans[0].pair == 0);
+}
+
 static void test_unicode(void)
 {
 	static const char text[] = "caf\xc3\xa9 \xff!\n";
@@ -182,8 +211,9 @@ static void test_libmagic_decides(void)
 static void cleanup(void)
 {
 	static const char *const names[] = {
-	    "text.c",	    "utf8.txt",	    "empty", "program", "folder/b.txt",
-	    "folder/A.txt", "folder/c.txt", "pipe",  "link",	"escapes"};
+	    "text.c",	    "utf8.txt",	    "empty",	    "program",
+	    "folder/b.txt", "folder/A.txt", "folder/c.txt", "pipe",
+	    "link",	    "escapes",	    "code.c",	    "notes"};
 	char path[160];
 
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -202,6 +232,7 @@ int main(void)
 	if (!mkdtemp(root) || !files_preview_init(&preview))
 		return 1;
 	test_text();
+	test_syntax();
 	test_unicode();
 	test_empty_file();
 	test_binary();
