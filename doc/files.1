@@ -32,8 +32,14 @@ The start of a file, as text, or as a hex dump when libmagic finds it
 binary; the entries of a folder, folders first.
 An archive read by libarchive (zip, tar and its compressed forms, 7z,
 rar, cpio, ISO images...) shows its entries with their sizes.
+An image, or a frame taken at a tenth of a video, is decoded by ffmpeg
+and shown with its format, size, duration and streams.
 Only regular files are read, at most 16 KiB of them, so a pipe or a
 device never blocks the preview.
+.IP
+Pictures use the terminal's own pixels (Kitty graphics or Sixel) when it
+has them, and half blocks elsewhere, inside tmux for instance;
+ffmpeg only ever reads them as local files.
 .PP
 A tab longer than the screen scrolls by half a page (see \fBKEYS\fR)
 and starts again at the top when another entry is selected; a click on
@@ -135,4 +141,4 @@ locale or a Nerd Font.
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
 .SH "SEE ALSO"
-\fBeditor\fR(1), \fBfile\fR(1), \fBbsdtar\fR(1)
+\fBeditor\fR(1), \fBfile\fR(1), \fBbsdtar\fR(1), \fBffmpeg\fR(1)
