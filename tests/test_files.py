@@ -290,6 +290,19 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"jj" + TAB)
             self.read_until(master, b"png image, 16x8")
 
+    def test_syntax_colors(self):
+        (self.root / "beta.txt").unlink()
+        (self.root / "beta.c").write_text("/* note */\nint main(void) { return 7; }\n")
+        self.write_config("[syntax]\nkeyword = 200\ncomment = 201\n")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.c")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"return 7;")
+            self.settle(master)
+            output = self.output[master]
+            self.assertRegex(output, rb"\x1b\[38;5;200mint\b")
+            self.assertRegex(output, rb"\x1b\[38;5;201m/\* note \*/")
+
     def test_graphics_setting(self):
         (self.root / "beta.txt").unlink()
         (self.root / "beta.png").write_bytes(self.png(16, 8, (255, 0, 0)))

@@ -133,6 +133,30 @@ static void test_help_binding(void)
 	CHECK(strcmp(c.bindings[FILES_ACT_HELP].label, "Disabled") == 0);
 }
 
+static void test_syntax_colors(void)
+{
+	files_config c;
+	char error[256] = "";
+
+	files_config_default(&c);
+	CHECK(c.syntax[FILES_SYNTAX_COMMENT] == c.palette.soft);
+	CHECK(c.syntax[FILES_SYNTAX_KEYWORD] == c.palette.info);
+	CHECK(c.syntax[FILES_SYNTAX_PREPROCESSOR] == c.palette.cyan);
+	/* They follow the theme unless set. */
+	CHECK(load("[theme]\nsoft = 22\ninfo = 33\n[syntax]\nkeyword = "
+		   "\"#ff0000\"\nstring = \"bright_green\"\n",
+		   &c, error, sizeof(error)));
+	CHECK(c.syntax[FILES_SYNTAX_COMMENT] == 22);
+	CHECK(c.syntax[FILES_SYNTAX_KEYWORD] == 196);
+	CHECK(c.syntax[FILES_SYNTAX_STRING] == 10);
+	CHECK(c.syntax[FILES_SYNTAX_NUMBER] == c.palette.green);
+	CHECK(!load("[syntax]\nplain = 1\n", &c, error, sizeof(error)));
+	CHECK(strstr(error, "plain: unknown syntax color") != NULL);
+	CHECK(!load("[syntax]\nnumber = 300\n", &c, error, sizeof(error)));
+	CHECK(strstr(error, "number: expected -1..255") != NULL);
+	CHECK(!load("syntax = 1\n", &c, error, sizeof(error)));
+}
+
 static void test_graphics(void)
 {
 	static const char *const names[] = {"auto", "kitty", "sixel", "none"};
@@ -185,6 +209,7 @@ static void test_dump_is_valid(void)
 	CHECK(memcmp(c.bindings, defaults.bindings, sizeof(c.bindings)) == 0);
 	CHECK(memcmp(&c.palette, &defaults.palette, sizeof(c.palette)) == 0);
 	CHECK(c.graphics == defaults.graphics);
+	CHECK(memcmp(c.syntax, defaults.syntax, sizeof(c.syntax)) == 0);
 }
 
 int main(void)
@@ -201,6 +226,7 @@ int main(void)
 	test_overrides();
 	test_errors();
 	test_help_binding();
+	test_syntax_colors();
 	test_graphics();
 	test_dump_is_valid();
 	unlink(path);
