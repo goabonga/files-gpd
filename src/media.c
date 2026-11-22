@@ -8,6 +8,7 @@
 #include <libavutil/imgutils.h>
 #include <libavutil/log.h>
 #include <libswscale/swscale.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,18 +31,22 @@ static void close_decoder(decoder *d)
 	avformat_close_input(&d->format);
 }
 
-static bool open_decoder(decoder *d, const char *path)
+static bool open_input(decoder *d, const char *path)
 {
 	char url[4200];
-	const AVCodec *codec = NULL;
 
 	/* The file protocol only, whatever the name of the file holds. */
 	snprintf(url, sizeof(url), "file:%s", path);
-	if (avformat_open_input(&d->format, url, NULL, NULL) < 0 ||
-	    avformat_find_stream_info(d->format, NULL) < 0)
-		return false;
-	d->stream = av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1,
-					&codec, 0);
+	return avformat_open_input(&d->format, url, NULL, NULL) >= 0 &&
+	       avformat_find_stream_info(d->format, NULL) >= 0;
+}
+
+/* Opens the decoder of the best stream of type; false without one. */
+static bool open_decoder(decoder *d, enum AVMediaType type)
+{
+	const AVCodec *codec = NULL;
+
+	d->stream = av_find_best_stream(d->format, type, -1, -1, &codec, 0);
 	if (d->stream < 0 || !codec)
 		return false;
 	d->codec = avcodec_alloc_context3(codec);
@@ -117,58 +122,166 @@ static bool convert(files_media *m, const AVFrame *f)
 	return rows == h;
 }
 
+static void add_line(files_media *m, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
+
+static void add_line(files_media *m, const char *format, ...)
+{
+	va_list ap;
+
+	if (m->line_count == FILES_MEDIA_LINES)
+		return;
+	va_start(ap, format);
+	vsnprintf(m->lines[m->line_count++], sizeof(m->lines[0]), format, ap);
+	va_end(ap);
+}
+
+static void add_duration(files_media *m, int64_t duration)
+{
+	int64_t seconds = duration / AV_TIME_BASE;
+
+	add_line(m, "Duration %02lld:%02lld:%02lld",
+		 (long long)(seconds / 3600), (long long)(seconds / 60 % 60),
+		 (long long)(seconds % 60));
+}
+
+/* "Audio flac, 44100 Hz, 2 channels", then its depth and bit rate. */
+static void add_audio(files_media *m, const AVCodecParameters *a,
+		      int64_t bit_rate)
+{
+	char more[64] = "";
+	/* The depth of lossless codecs; that of PCM is only in its header. */
+	bool pcm = a->codec_id >= AV_CODEC_ID_FIRST_AUDIO &&
+		   a->codec_id < AV_CODEC_ID_ADPCM_IMA_QT;
+	int bits = a->bits_per_raw_sample > 0 ? a->bits_per_raw_sample
+		   : pcm		      ? a->bits_per_coded_sample
+					      : 0;
+
+	if (bits > 0)
+		snprintf(more, sizeof(more), ", %d bits", bits);
+	if (bit_rate > 0)
+		snprintf(more + strlen(more), sizeof(more) - strlen(more),
+			 ", %lld kb/s", (long long)(bit_rate / 1000));
+	add_line(m, "Audio %s, %d Hz, %d channels%s",
+		 avcodec_get_name(a->codec_id), a->sample_rate,
+		 a->ch_layout.nb_channels, more);
+}
+
+static const char *format_name(const AVFormatContext *f)
+{
+	return f->iformat->long_name ? f->iformat->long_name : f->iformat->name;
+}
+
 static void describe(files_media *m, const decoder *d)
 {
 	const AVCodecParameters *p = d->format->streams[d->stream]->codecpar;
-	const char *format = d->format->iformat->long_name
-				 ? d->format->iformat->long_name
-				 : d->format->iformat->name;
 	const char *codec = avcodec_get_name(p->codec_id);
 
 	m->line_count = 0;
 	if (!m->video) {
-		snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
-			 "%s image, %dx%d", codec, p->width, p->height);
+		add_line(m, "%s image, %dx%d", codec, p->width, p->height);
 		return;
 	}
-	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]), "%s", format);
-	int64_t seconds = d->format->duration / AV_TIME_BASE;
-	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
-		 "Duration %02lld:%02lld:%02lld", (long long)(seconds / 3600),
-		 (long long)(seconds / 60 % 60), (long long)(seconds % 60));
+	add_line(m, "%s", format_name(d->format));
+	add_duration(m, d->format->duration);
 	AVRational rate = d->format->streams[d->stream]->avg_frame_rate;
-	snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
-		 "Video %s %dx%d, %.2f fps", codec, p->width, p->height,
+	add_line(m, "Video %s %dx%d, %.2f fps", codec, p->width, p->height,
 		 rate.den ? av_q2d(rate) : 0.0);
 	int audio = av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1,
 					d->stream, NULL, 0);
 	if (audio >= 0) {
 		const AVCodecParameters *a =
 		    d->format->streams[audio]->codecpar;
-		snprintf(m->lines[m->line_count++], sizeof(m->lines[0]),
-			 "Audio %s, %d Hz, %d channels",
+		add_line(m, "Audio %s, %d Hz, %d channels",
 			 avcodec_get_name(a->codec_id), a->sample_rate,
 			 a->ch_layout.nb_channels);
 	}
 }
 
+/* A tag of the file, else of its stream (Ogg and Opus keep them there). */
+static const char *tag(const decoder *d, int stream, const char *key)
+{
+	const AVDictionaryEntry *e =
+	    av_dict_get(d->format->metadata, key, NULL, 0);
+
+	if (!e && stream >= 0)
+		e = av_dict_get(d->format->streams[stream]->metadata, key, NULL,
+				0);
+	return e && *e->value ? e->value : NULL;
+}
+
+/* Its format, its tags, its duration and its stream. */
+static void describe_audio(files_media *m, const decoder *d, int stream)
+{
+	static const struct {
+		const char *key, *label;
+	} tags[] = {{"title", "Title"},	     {"artist", "Artist"},
+		    {"album", "Album"},	     {"album_artist", "Album artist"},
+		    {"date", "Date"},	     {"genre", "Genre"},
+		    {"track", "Track"},	     {"disc", "Disc"},
+		    {"composer", "Composer"}};
+
+	m->line_count = 0;
+	add_line(m, "%s", format_name(d->format));
+	for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+		const char *value = tag(d, stream, tags[i].key);
+		if (value)
+			add_line(m, "%-13s%s", tags[i].label, value);
+	}
+	if (d->format->duration > 0)
+		add_duration(m, d->format->duration);
+	const AVCodecParameters *a = d->format->streams[stream]->codecpar;
+	add_audio(m, a, a->bit_rate > 0 ? a->bit_rate : d->format->bit_rate);
+}
+
+/* A picture stream that is not the cover of a song. */
+static bool has_picture(const decoder *d)
+{
+	int video =
+	    av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+
+	return video >= 0 &&
+	       !((unsigned)d->format->streams[video]->disposition &
+		 (unsigned)AV_DISPOSITION_ATTACHED_PIC);
+}
+
+static bool load_audio(files_media *media, decoder *d)
+{
+	int stream =
+	    av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+
+	if (stream < 0)
+		return false;
+	media->audio = true;
+	describe_audio(media, d, stream);
+	return true;
+}
+
+/* The picture of an image, or the frame at a tenth of a video. */
+static bool load_picture(files_media *media, decoder *d)
+{
+	if (!open_decoder(d, AVMEDIA_TYPE_VIDEO))
+		return false;
+	media->video = is_video(d);
+	if (media->video &&
+	    av_seek_frame(d->format, -1, d->format->duration / 10,
+			  AVSEEK_FLAG_BACKWARD) >= 0)
+		avcodec_flush_buffers(d->codec);
+	if (!decode_frame(d) || !convert(media, d->frame))
+		return false;
+	describe(media, d);
+	return true;
+}
+
 bool files_media_load(files_media *media, const char *path)
 {
 	decoder d = {0};
-	bool ok = false;
+	bool ok;
 
 	memset(media, 0, sizeof(*media));
 	av_log_set_level(AV_LOG_QUIET); /* nothing may reach the terminal */
-	if (open_decoder(&d, path)) {
-		media->video = is_video(&d);
-		if (media->video &&
-		    av_seek_frame(d.format, -1, d.format->duration / 10,
-				  AVSEEK_FLAG_BACKWARD) >= 0)
-			avcodec_flush_buffers(d.codec);
-		ok = decode_frame(&d) && convert(media, d.frame);
-		if (ok)
-			describe(media, &d);
-	}
+	ok = open_input(&d, path) && (has_picture(&d) ? load_picture(media, &d)
+						      : load_audio(media, &d));
 	close_decoder(&d);
 	if (!ok)
 		files_media_free(media);

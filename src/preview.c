@@ -231,18 +231,24 @@ static bool archive_preview(builder *p, int fd)
 	return format != NULL;
 }
 
-/* Images and videos, by their MIME type; SVG is text and stays one. */
+/* Images, videos and sounds, by their MIME type; SVG is text and stays
+ * one. */
+static bool media_type(const char *type)
+{
+	return type && !strstr(type, "svg") &&
+	       (strncmp(type, "image/", 6) == 0 ||
+		strncmp(type, "video/", 6) == 0 ||
+		strncmp(type, "audio/", 6) == 0 ||
+		strcmp(type, "application/ogg") == 0);
+}
+
 static bool media_preview(builder *p, const char *path,
 			  const unsigned char *data, size_t size)
 {
-	const char *type = files_mime_type(data, size);
-
-	if (!type ||
-	    (strncmp(type, "image/", 6) != 0 &&
-	     strncmp(type, "video/", 6) != 0) ||
-	    strstr(type, "svg") || !files_media_load(&p->out->media, path))
+	if (!media_type(files_mime_type(data, size)) ||
+	    !files_media_load(&p->out->media, path))
 		return false;
-	p->out->has_media = true;
+	p->out->has_media = p->out->media.pixels != NULL;
 	for (size_t i = 0; i < p->out->media.line_count; i++) {
 		if (!line(p))
 			break;
