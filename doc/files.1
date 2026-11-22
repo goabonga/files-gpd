@@ -37,6 +37,12 @@ and shown with its format, size, duration and streams.
 Only regular files are read, at most 16 KiB of them, so a pipe or a
 device never blocks the preview.
 .IP
+Source code is highlighted by GNU source\-highlight. Its language
+comes from the name of the file (about 110 languages: C, Python, shell,
+Rust, Go, JavaScript, Makefile...), else from its first line
+(\fB#!/usr/bin/env python3\fR, a mode line,
+\fB<?xml\fR).
+.IP
 Pictures use the terminal's own pixels (Kitty graphics or Sixel) when it
 has them, and half blocks elsewhere, inside tmux for instance
 (see \fBgraphics\fR under \fBCONFIGURATION\fR);
@@ -156,4 +162,4 @@ locale or a Nerd Font.
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
 .SH "SEE ALSO"
-\fBeditor\fR(1), \fBfile\fR(1), \fBbsdtar\fR(1), \fBffmpeg\fR(1)
+\fBeditor\fR(1), \fBfile\fR(1), \fBbsdtar\fR(1), \fBffmpeg\fR(1), \fBsource\-highlight\fR(1)
