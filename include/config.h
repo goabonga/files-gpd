@@ -4,6 +4,8 @@
 #ifndef FILES_CONFIG_H
 #define FILES_CONFIG_H
 
+#include "highlight.h"
+
 #include <ctui/theme.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -50,6 +52,7 @@ typedef struct files_config {
 	ctui_style style;
 	ctui_style preview_style; /* style with the syntax colours */
 	int foreground, background;
+	int syntax[FILES_SYNTAX_COUNT]; /* colours of source code */
 	files_graphics graphics;
 	char path[4096]; /* the file that was read, empty for the defaults */
 } files_config;

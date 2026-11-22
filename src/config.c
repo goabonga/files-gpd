@@ -110,6 +110,17 @@ static bool add_key(files_binding *b, const char *name)
 	return true;
 }
 
+/* The syntax colours editor derives from the palette. */
+static void syntax_defaults(files_config *c)
+{
+	c->syntax[FILES_SYNTAX_PLAIN] = c->foreground;
+	c->syntax[FILES_SYNTAX_COMMENT] = c->palette.soft;
+	c->syntax[FILES_SYNTAX_STRING] = c->palette.yellow;
+	c->syntax[FILES_SYNTAX_KEYWORD] = c->palette.info;
+	c->syntax[FILES_SYNTAX_NUMBER] = c->palette.green;
+	c->syntax[FILES_SYNTAX_PREPROCESSOR] = c->palette.cyan;
+}
+
 void files_config_default(files_config *c)
 {
 	memset(c, 0, sizeof(*c));
@@ -119,6 +130,7 @@ void files_config_default(files_config *c)
 		for (size_t j = 0;
 		     j < FILES_BINDING_KEYS && actions[i].defaults[j]; j++)
 			add_key(&c->bindings[i], actions[i].defaults[j]);
+	syntax_defaults(c);
 }
 
 files_action files_config_action(const files_config *c, int key)
@@ -343,6 +355,40 @@ static bool theme(files_config *c, struct json_object *table, char *error,
 	return true;
 }
 
+static const char *const syntax_names[FILES_SYNTAX_COUNT] = {
+    [FILES_SYNTAX_PLAIN] = "plain",
+    [FILES_SYNTAX_COMMENT] = "comment",
+    [FILES_SYNTAX_STRING] = "string",
+    [FILES_SYNTAX_KEYWORD] = "keyword",
+    [FILES_SYNTAX_NUMBER] = "number",
+    [FILES_SYNTAX_PREPROCESSOR] = "preprocessor",
+};
+
+static bool syntax(files_config *c, struct json_object *table, char *error,
+		   size_t cap)
+{
+	if (!table)
+		return true;
+	if (!json_object_is_type(table, json_type_object))
+		return failure(error, cap, "syntax", "expected a table");
+	json_object_object_foreach(table, key, value)
+	{
+		int found = -1;
+		for (int k = FILES_SYNTAX_COMMENT; k < FILES_SYNTAX_COUNT; k++)
+			if (!strcmp(key, syntax_names[k])) {
+				found = k;
+				break;
+			}
+		if (found < 0)
+			return failure(error, cap, key, "unknown syntax color");
+		if (!color_value(value, &c->syntax[found]))
+			return failure(error, cap, key,
+				       "expected -1..255, a color name or "
+				       "#RRGGBB");
+	}
+	return true;
+}
+
 static const char *const graphics_names[FILES_GRAPHICS_COUNT] = {
     [FILES_GRAPHICS_AUTO] = "auto",
     [FILES_GRAPHICS_KITTY] = "kitty",
@@ -470,7 +516,8 @@ bool files_config_load(files_config *c, char *error, size_t cap)
 	{
 		(void)value;
 		if (strcmp(key, "keybindings") != 0 &&
-		    strcmp(key, "theme") != 0 && strcmp(key, "preview") != 0) {
+		    strcmp(key, "theme") != 0 && strcmp(key, "syntax") != 0 &&
+		    strcmp(key, "preview") != 0) {
 			ok = failure(detail, sizeof(detail), key,
 				     "unknown configuration table");
 			break;
@@ -482,6 +529,11 @@ bool files_config_load(files_config *c, char *error, size_t cap)
 	if (ok)
 		ok = theme(&candidate, field(root, "theme"), detail,
 			   sizeof(detail));
+	/* The theme read, the syntax colours follow it unless set. */
+	syntax_defaults(&candidate);
+	if (ok)
+		ok = syntax(&candidate, field(root, "syntax"), detail,
+			    sizeof(detail));
 	if (ok)
 		ok = preview(&candidate, field(root, "preview"), detail,
 			     sizeof(detail));
@@ -513,19 +565,10 @@ void files_config_apply(files_config *c)
 	c->style.attr[CTUI_PAIR_CURSOR] =
 	    ctui_attr_color(c->palette.cyan, c->background);
 	bkgd((chtype)' ' | (chtype)c->style.attr[CTUI_PAIR_BODY]);
-	/* The colours editor gives source code. */
-	const int syntax[FILES_SYNTAX_COUNT] = {
-	    [FILES_SYNTAX_PLAIN] = c->foreground,
-	    [FILES_SYNTAX_COMMENT] = c->palette.soft,
-	    [FILES_SYNTAX_STRING] = c->palette.yellow,
-	    [FILES_SYNTAX_KEYWORD] = c->palette.info,
-	    [FILES_SYNTAX_NUMBER] = c->palette.green,
-	    [FILES_SYNTAX_PREPROCESSOR] = c->palette.cyan,
-	};
 	c->preview_style = c->style;
 	for (int k = FILES_SYNTAX_COMMENT; k < FILES_SYNTAX_COUNT; k++)
 		c->preview_style.attr[files_syntax_pairs[k]] =
-		    ctui_attr_color(syntax[k], c->background);
+		    ctui_attr_color(c->syntax[k], c->background);
 }
 
 void files_config_apply_graphics(const files_config *c)
@@ -557,6 +600,11 @@ void files_config_dump(FILE *out)
 	for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++)
 		fprintf(out, "%s = %d\n", colors[i].name,
 			*(const int *)((const char *)&c + colors[i].offset));
+	fputs("\n# Optional: override syntax colors independently of the "
+	      "theme.\n[syntax]\n",
+	      out);
+	for (int k = FILES_SYNTAX_COMMENT; k < FILES_SYNTAX_COUNT; k++)
+		fprintf(out, "# %s = %d\n", syntax_names[k], c.syntax[k]);
 	fprintf(out,
 		"\n# pictures: \"auto\" (as detected), \"kitty\", \"sixel\" "
 		"or \"none\" (half blocks)\n[preview]\ngraphics = \"%s\"\n",
