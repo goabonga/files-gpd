@@ -580,6 +580,38 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"j")
             self.read_until(master, b"alpha_dir/f01")
             self.read_until(master, b"[F] f01")
+    def test_rename(self):
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jjr")
+            self.read_until(master, b"Rename to")
+            os.write(master, b"\x7f" * 8 + b"delta.md\r")
+            self.wait_absent(master, b"Rename to")
+            self.read_until(master, b"delta.md")
+            self.assertTrue((self.root / "delta.md").exists())
+            self.assertFalse((self.root / "beta.txt").exists())
+            self.read_until(master, b"> delta.md")
+            os.write(master, b"r" + b"\x7f" * 8 + b"alpha_dir\r")
+            self.read_until(master, b"alpha_dir: already exists")
+            self.assertTrue((self.root / "delta.md").exists())
+            os.write(master, b"r")
+            self.read_until(master, b"Rename to")
+            os.write(master, b"x" + ESC)
+            self.wait_absent(master, b"Rename to")
+            self.assertTrue((self.root / "delta.md").exists())
+            os.write(master, b"kkr")
+            self.read_until(master, b"project: the root of the tree")
+            self.assertNotIn(b"Rename to", self.screens[master].text())
+
+    def test_rename_keeps_the_open_folders(self):
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jlj")
+            self.read_until(master, b"alpha_dir/gamma.py")
+            os.write(master, b"r" + b"\x7f" * 8 + b"delta.py\r")
+            self.read_until(master, b"alpha_dir/delta.py")
+            self.assertTrue((self.root / "alpha_dir" / "delta.py").exists())
+            self.read_until(master, b"3/4")
 
     def wheel(self, master, row, column, notches):
         """Notches of the wheel at a cell, down when positive, up else."""
