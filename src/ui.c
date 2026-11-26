@@ -6,6 +6,7 @@
 #include "help.h"
 #include "info.h"
 #include "mime.h"
+#include "ops.h"
 #include "preview.h"
 
 #include <ctui/canvas.h>
@@ -33,12 +34,19 @@
 
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
 
+/* The operation whose dialog is open. */
+typedef enum files_op { OP_NONE, OP_RENAME } files_op;
+
 static const char *const panel_labels[PANEL_COUNT] = {"Info", "Preview"};
 
 typedef struct files_view {
 	files_config config;
 	files_help help;
 	bool help_visible;
+	files_op op;
+	char target[4096]; /* the entry of the operation */
+	char input[4096];
+	ctui_prompt prompt;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
 	bool tree_moved; /* the rows of the tree left the selection */
@@ -303,9 +311,85 @@ static void draw(files_view *v)
 		ctui_statusbar_draw(LINES - 1, left, 2, right, 1);
 	if (v->help_visible)
 		ctui_helpview_draw(&v->help.view);
+	curs_set(v->op == OP_RENAME);
+	if (v->op == OP_RENAME)
+		ctui_prompt_draw(&v->prompt);
 	ctui_style_end();
 	refresh();
 	ctui_image_flush(NULL);
+}
+
+/* Whether path is in the n paths of list. */
+static bool listed(char *const *list, size_t n, const char *path)
+{
+	for (size_t i = 0; i < n; i++)
+		if (!strcmp(list[i], path))
+			return true;
+	return false;
+}
+
+/* Reads the tree again with the same folders expanded and selects path,
+ * else the entry at the place of the selection. */
+static void reload(files_view *v, const char *path)
+{
+	char **expanded = (char **)calloc(v->tree.count, sizeof(*expanded));
+	char root[4096], error[sizeof(v->message)];
+	size_t n = 0, selected = v->tree.selected;
+	ctui_tree fresh = {0};
+
+	if (!expanded)
+		return;
+	for (size_t i = 1; i < v->tree.count; i++)
+		if (v->tree.entries[i].expanded)
+			expanded[n++] = strdup(v->tree.entries[i].path);
+	snprintf(root, sizeof(root), "%s", v->tree.entries[0].path);
+	if (ctui_tree_init(&fresh, root, error, sizeof(error))) {
+		ctui_tree_free(&v->tree);
+		v->tree = fresh;
+		v->tree_moved = false;
+		for (size_t i = 1; i < v->tree.count; i++)
+			if (v->tree.entries[i].directory &&
+			    !v->tree.entries[i].expanded &&
+			    listed(expanded, n, v->tree.entries[i].path))
+				ctui_tree_toggle(&v->tree, i, error,
+						 sizeof(error));
+		v->tree.selected =
+		    selected < v->tree.count ? selected : v->tree.count - 1;
+		for (size_t i = 0; path && i < v->tree.count; i++)
+			if (!strcmp(v->tree.entries[i].path, path))
+				v->tree.selected = i;
+	} else
+		snprintf(v->message, sizeof(v->message), "%s", error);
+	for (size_t i = 0; i < n; i++)
+		free(expanded[i]);
+	free((void *)expanded);
+}
+
+/* Opens the dialog of an operation on the selected entry; the root of the
+ * tree takes none. */
+static void start(files_view *v, files_op op)
+{
+	const ctui_tree_entry *entry = &v->tree.entries[v->tree.selected];
+
+	if (v->tree.selected == 0) {
+		snprintf(v->message, sizeof(v->message),
+			 "%s: the root of the tree", entry->name);
+		return;
+	}
+	snprintf(v->target, sizeof(v->target), "%s", entry->path);
+	snprintf(v->input, sizeof(v->input), "%s", entry->name);
+	ctui_prompt_init(&v->prompt, "Rename to", v->input, sizeof(v->input));
+	v->op = op;
+}
+
+/* Runs the accepted operation and shows its result in the tree. */
+static void run(files_view *v)
+{
+	char done[4096];
+
+	if (files_ops_rename(v->target, v->input, done, sizeof(done),
+			     v->message, sizeof(v->message)))
+		reload(v, done);
 }
 
 /* Applies a key; false when the interface must close. */
@@ -313,6 +397,15 @@ static bool handle(files_view *v, int key)
 {
 	files_action action = files_config_action(&v->config, key);
 
+	if (v->op != OP_NONE) {
+		ctui_dialog_result result = ctui_prompt_key(&v->prompt, key);
+		if (result != CTUI_DIALOG_OPEN)
+			v->op = OP_NONE;
+		if (result == CTUI_DIALOG_ACCEPTED)
+			run(v);
+		return true;
+	}
+	v->message[0] = '\0';
 	if (v->help_visible) {
 		if (action == FILES_ACT_HELP ||
 		    ctui_helpview_key(&v->help.view, key, LINES, COLS) !=
@@ -322,6 +415,10 @@ static bool handle(files_view *v, int key)
 	}
 	if (action == FILES_ACT_QUIT)
 		return false;
+	if (action == FILES_ACT_RENAME) {
+		start(v, OP_RENAME);
+		return true;
+	}
 	if (action == FILES_ACT_SWITCH_PANEL) {
 		ctui_tabpanel_select(&v->tabs,
 				     (v->tabs.selected + 1) % PANEL_COUNT);
@@ -344,7 +441,6 @@ static bool handle(files_view *v, int key)
 		return true;
 	int rows = tree_rows();
 	char error[sizeof(v->message)];
-	v->message[0] = '\0';
 	v->tree_moved = false;
 	if (ctui_tree_key(&v->tree, tree_keys[action],
 			  rows > 0 ? (size_t)rows : 1, error,
@@ -398,11 +494,13 @@ static void click_tabs(files_view *v, int x)
 
 /* A notch of the wheel at column x, dir 1 down or -1 up: it scrolls the
  * shortcuts when they are open, else the tab under the pointer or the
- * tree, like their scrollbars. */
+ * tree, like their scrollbars; nothing under the dialog of an operation. */
 static void wheel(files_view *v, int x, int dir)
 {
 	int panel = panel_width();
 
+	if (v->op != OP_NONE)
+		return; /* the dialog of an operation scrolls nothing */
 	if (v->help_visible)
 		ctui_helpview_wheel(&v->help.view, LINES, COLS, dir);
 	else if (panel && x >= COLS - panel) {
@@ -445,6 +543,12 @@ static void mouse(files_view *v)
 		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
 			continue;
+		if (v->op != OP_NONE) {
+			if (ctui_prompt_close_hit(&v->prompt, LINES, COLS,
+						  event.y, event.x))
+				v->op = OP_NONE;
+			continue;
+		}
 		if (v->help_visible) {
 			if (ctui_helpview_click(&v->help.view, LINES, COLS,
 						event.y, event.x) ==
