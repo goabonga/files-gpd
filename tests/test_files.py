@@ -455,6 +455,38 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"alpha_dir/f01")
             self.read_until(master, b"[F] f01")
 
+    def wheel(self, master, row, column, notches):
+        """Notches of the wheel at a cell, down when positive, up else."""
+        button = 65 if notches > 0 else 64
+        for _ in range(abs(notches)):
+            os.write(master, b"\x1b[<%d;%d;%dM" % (button, column + 1, row + 1))
+
+    def test_wheel(self):
+        (self.root / "beta.txt").write_text("".join(f"row {n:03}\n" for n in range(1, 201)))
+        for i in range(1, 41):
+            (self.root / "alpha_dir" / ("f%02d" % i)).write_text("")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"alpha_dir")
+            os.write(master, b"jl")
+            self.read_until(master, b"f20")
+            # Over the tree: its rows move, not the selection.
+            self.wheel(master, 5, 5, 10)
+            self.read_until(master, b"f40")
+            self.wait_absent(master, b"[F] f01")
+            self.assertIn(b" 2/44", self.footer(master))
+            self.wheel(master, 5, 5, -10)
+            self.read_until(master, b"[F] f01")
+            # Over the preview of beta.txt, the last entry.
+            os.write(master, b"\x1bOF" + TAB)
+            self.read_until(master, b"row 001")
+            # Two notches of three rows.
+            self.wheel(master, 10, 60, 2)
+            self.read_until(master, b"row 026")
+            self.wait_absent(master, b"row 001")
+            self.wheel(master, 10, 60, -2)
+            self.read_until(master, b"row 001")
+            self.assertIn(b"beta.txt", self.footer(master))
+
     def test_help_close_button(self):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")
