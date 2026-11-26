@@ -53,7 +53,9 @@ holds two tabs about the selected entry:
 
 A tab longer than the screen shows a scrollbar; it scrolls by half a page and
 starts again at the top when another entry is selected. A click on its
-scrollbar moves it a page, and its thumb follows a drag.
+scrollbar moves it a page, and its thumb follows a drag. The wheel scrolls
+the tab or the tree under the pointer three rows a notch, and the shortcuts
+when they are open.
 
 The icons and the powerline dividers need a UTF-8 locale and a
 [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with `CTUI_ASCII` set,
