@@ -97,6 +97,9 @@ Expand or collapse the selected folder.
 \fBLeft\fR, \fBh\fR
 Collapse the folder or select its parent.
 .TP
+\fBr\fR
+Rename the selected entry in its folder.
+.TP
 \fBTab\fR
 Switch between the Info and Preview tabs.
 .TP
@@ -115,6 +118,10 @@ folder expands or collapses it; a click on \fBInfo\fR or \fBPreview\fR
 shows that tab. A click on the scrollbar of the tree moves it a page, and
 its thumb follows a drag; the selection stays where it is until a key
 moves it.
+.PP
+files never overwrites an entry that exists and leaves the root of the
+tree as it is; an operation that fails says why in the status bar.
+The tree is read again afterwards, with the same folders expanded.
 .SH "CONFIGURATION"
 files reads \fB$XDG_CONFIG_HOME/files/config.toml\fR (by default
 \fB~/.config/files/config.toml\fR) when it exists. Values left out keep
@@ -128,7 +135,7 @@ files \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBscroll_down\fR, \fBscroll_up\fR, \fBhelp\fR, \fBquit\fR)
+Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBscroll_down\fR, \fBscroll_up\fR, \fBrename\fR, \fBhelp\fR, \fBquit\fR)
 to a shortcut or to a list of up to four: a printable character
 (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR,
 \fBUp\fR, \fBDown\fR, \fBLeft\fR, \fBRight\fR, \fBHome\fR, \fBEnd\fR,
