@@ -54,7 +54,9 @@ locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
 | `q`, `Ctrl+Q` | Quit |
 
 The shortcuts dialog lists the keys of the current configuration; `Esc`,
-`Enter`, `q` or a click on its close button closes it. The keys and the colours can be changed in the
+`Enter`, `q` or a click on its close button closes it. A click on an
+entry of the tree selects it, and a click on the selected folder expands or
+collapses it. The keys and the colours can be changed in the
 [configuration](#configuration).
 
 ## Configuration
