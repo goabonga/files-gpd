@@ -276,6 +276,25 @@ class FilesTests(unittest.TestCase):
             self.wait_absent(master, b"Keyboard shortcuts")
             self.assertIsNone(process.poll())
 
+    def click(self, master, row, column):
+        """A left press and its release at a cell of the screen, counted from 0."""
+        cell = b"%d;%d" % (column + 1, row + 1)
+        os.write(master, b"\x1b[<0;" + cell + b"M\x1b[<0;" + cell + b"m")
+
+    def test_help_close_button(self):
+        with self.session() as (master, _, process):
+            self.read_until(master, b"beta.txt")
+            os.write(master, F1)
+            screen = self.read_until(master, b"Close the shortcuts")
+            row, line = next((row, line) for row, line in enumerate(screen.splitlines())
+                             if b"Keyboard shortcuts" in line)
+            self.click(master, row, line.index(b"Keyboard"))
+            self.settle(master)
+            self.assertIn(b"Keyboard shortcuts", self.screens[master].text())
+            self.click(master, row, line.rindex(b"x"))
+            self.wait_absent(master, b"Keyboard shortcuts")
+            self.assertIsNone(process.poll())
+
     def test_configured_help_key(self):
         self.write_config('[keybindings]\nhelp = "F2"\n')
         with self.session() as (master, _, _):
