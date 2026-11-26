@@ -262,6 +262,12 @@ static void scroll_tree(files_view *v)
 	v->tree_moved = true;
 }
 
+/* Shows the tab from the offset of the scrollbar of the panel. */
+static void scroll_panel(files_view *v)
+{
+	v->top[v->tabs.selected] = v->panel_bar.offset;
+}
+
 /* A left press on column x of the labels of the panel shows that tab. */
 static void click_tabs(files_view *v, int x)
 {
@@ -273,8 +279,9 @@ static void click_tabs(files_view *v, int x)
 
 /* Applies the mouse events behind a KEY_MOUSE: a click on the close button
  * of the shortcuts closes them, a click on the tree selects or opens, its
- * scrollbar scrolls it by a page or follows a drag of its thumb, and a
- * click on a label of the panel shows its tab. */
+ * scrollbar scrolls it by a page or follows a drag of its thumb, a click on
+ * a label of the panel shows its tab, and the scrollbar of the tab scrolls
+ * it like that of the tree. */
 static void mouse(files_view *v)
 {
 	MEVENT event;
@@ -282,11 +289,17 @@ static void mouse(files_view *v)
 	while (getmouse(&event) == OK) {
 		if (event.bstate & (mmask_t)BUTTON1_RELEASED) {
 			ctui_scrollbar_release(&v->scrollbar);
+			ctui_scrollbar_release(&v->panel_bar);
 			continue;
 		}
 		if (v->scrollbar.dragging) {
 			if (ctui_scrollbar_drag(&v->scrollbar, event.y))
 				scroll_tree(v);
+			continue;
+		}
+		if (v->panel_bar.dragging) {
+			if (ctui_scrollbar_drag(&v->panel_bar, event.y))
+				scroll_panel(v);
 			continue;
 		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
@@ -301,6 +314,8 @@ static void mouse(files_view *v)
 		int panel = panel_width();
 		if (ctui_scrollbar_press(&v->scrollbar, event.y, event.x))
 			scroll_tree(v);
+		else if (ctui_scrollbar_press(&v->panel_bar, event.y, event.x))
+			scroll_panel(v);
 		else if (event.x < COLS - (panel ? panel + 1 : 0))
 			click_tree(v, event.y);
 		else if (panel && event.y == 1)
