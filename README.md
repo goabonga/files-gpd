@@ -52,7 +52,8 @@ holds two tabs about the selected entry:
   the preview.
 
 A tab longer than the screen shows a scrollbar; it scrolls by half a page and
-starts again at the top when another entry is selected.
+starts again at the top when another entry is selected. A click on its
+scrollbar moves it a page, and its thumb follows a drag.
 
 The icons and the powerline dividers need a UTF-8 locale and a
 [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with `CTUI_ASCII` set,
