@@ -54,7 +54,7 @@ locale and a [Nerd Font](https://www.nerdfonts.com/); elsewhere, or with
 | `q`, `Ctrl+Q` | Quit |
 
 The shortcuts dialog lists the keys of the current configuration; `Esc`,
-`Enter` or `q` closes it. The keys and the colours can be changed in the
+`Enter`, `q` or a click on its close button closes it. The keys and the colours can be changed in the
 [configuration](#configuration).
 
 ## Configuration
