@@ -12,6 +12,7 @@ switch_panel = ["Tab"]
 scroll_down = ["Ctrl+D"]
 scroll_up = ["Ctrl+U"]
 rename = ["r"]
+delete = ["d", "Delete"]
 help = ["F1", "?"]
 quit = ["q", "Ctrl+Q"]
 
