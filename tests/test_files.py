@@ -644,6 +644,30 @@ class FilesTests(unittest.TestCase):
             self.wheel(master, 10, 60, -2)
             self.read_until(master, b"row 001")
             self.assertIn(b"beta.txt", self.footer(master))
+    def test_delete(self):
+        (self.root / "alpha_dir" / "inner").mkdir()
+        (self.root / "alpha_dir" / "inner" / "deep.txt").write_text("deep")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jjd")
+            self.read_until(master, b"Confirm")
+            os.write(master, b"n")
+            self.wait_absent(master, b"Confirm")
+            self.assertTrue((self.root / "beta.txt").exists())
+            os.write(master, b"\x1b[3~")
+            self.read_until(master, b"Confirm")
+            os.write(master, b"y")
+            self.wait_absent(master, b"beta.txt")
+            self.assertFalse((self.root / "beta.txt").exists())
+            self.read_until(master, b"2/2")
+            os.write(master, b"d")
+            self.read_until(master, b"Confirm")
+            os.write(master, b"y")
+            self.wait_absent(master, b"alpha_dir")
+            self.assertEqual(list(self.root.iterdir()), [])
+            self.read_until(master, b"1/1")
+            os.write(master, b"d")
+            self.read_until(master, b"project: the root of the tree")
 
     def test_help_close_button(self):
         with self.session() as (master, _, process):

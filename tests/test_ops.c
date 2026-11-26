@@ -91,6 +91,34 @@ static void test_rename(void)
 	CHECK(strcmp(error, "found.txt: No such file or directory") == 0);
 }
 
+static void test_delete(void)
+{
+	char path[160], target[160], error[256];
+
+	write_text("kept.txt", "kept");
+	make_path(path, sizeof(path), "tree");
+	CHECK(mkdir(path, 0755) == 0);
+	make_path(path, sizeof(path), "tree/inner");
+	CHECK(mkdir(path, 0755) == 0);
+	write_text("tree/inner/deep.txt", "deep");
+	write_text("tree/top.txt", "top");
+	/* A link inside goes, what it points to stays. */
+	make_path(target, sizeof(target), "kept.txt");
+	make_path(path, sizeof(path), "tree/link");
+	CHECK(symlink(target, path) == 0);
+	make_path(path, sizeof(path), "tree");
+	CHECK(files_ops_delete(path, error, sizeof(error)));
+	CHECK(!present("tree"));
+	CHECK(holds("kept.txt", "kept"));
+	/* A file. */
+	make_path(path, sizeof(path), "kept.txt");
+	CHECK(files_ops_delete(path, error, sizeof(error)));
+	CHECK(!present("kept.txt"));
+	/* A missing entry. */
+	CHECK(!files_ops_delete(path, error, sizeof(error)));
+	CHECK(strstr(error, "No such file or directory") != NULL);
+}
+
 /* Removes the files the tests leave, then the folder. */
 static void clean(void)
 {
@@ -109,6 +137,7 @@ int main(void)
 	if (!mkdtemp(root))
 		return 1;
 	test_rename();
+	test_delete();
 	clean();
 	return check_report();
 }
