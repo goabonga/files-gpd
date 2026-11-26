@@ -190,6 +190,50 @@ static void test_copy(void)
 	CHECK(strcmp(error, "not a valid destination") == 0);
 }
 
+static void test_move(void)
+{
+	char path[160], moved[160], expected[160], error[256];
+	struct stat here, there;
+
+	write_text("move.txt", "move");
+	make_path(path, sizeof(path), "move.txt");
+	make_path(expected, sizeof(expected), "moved.txt");
+	CHECK(files_ops_move(path, "moved.txt", moved, sizeof(moved), error,
+			     sizeof(error)));
+	CHECK(strcmp(moved, expected) == 0);
+	CHECK(!present("move.txt") && holds("moved.txt", "move"));
+	/* Into a folder, then refusals. */
+	make_path(path, sizeof(path), "moved.txt");
+	CHECK(files_ops_move(path, "crate", moved, sizeof(moved), error,
+			     sizeof(error)));
+	CHECK(!present("moved.txt") && holds("crate/moved.txt", "move"));
+	write_text("moved.txt", "again");
+	CHECK(!files_ops_move(path, "crate", moved, sizeof(moved), error,
+			      sizeof(error)));
+	CHECK(strstr(error, "crate/moved.txt: already exists") != NULL);
+	CHECK(holds("moved.txt", "again"));
+	make_path(path, sizeof(path), "crate");
+	CHECK(!files_ops_move(path, "crate/inner", moved, sizeof(moved), error,
+			      sizeof(error)));
+	CHECK(strcmp(error, "crate: cannot go inside itself") == 0);
+	CHECK(present("crate/inner/deep.txt"));
+	/* To another file system, when /dev/shm is one: copied, then
+	 * deleted. */
+	if (stat(root, &here) != 0 || stat("/dev/shm", &there) != 0 ||
+	    here.st_dev == there.st_dev || access("/dev/shm", W_OK) != 0)
+		return;
+	char away[160];
+	snprintf(away, sizeof(away), "/dev/shm/files-ops-%ld", (long)getpid());
+	CHECK(files_ops_move(path, away, moved, sizeof(moved), error,
+			     sizeof(error)));
+	CHECK(strcmp(moved, away) == 0 && !present("crate"));
+	CHECK(files_ops_move(away, path, moved, sizeof(moved), error,
+			     sizeof(error)));
+	CHECK(present("crate/inner/deep.txt") &&
+	      holds("crate/moved.txt", "move"));
+	CHECK(access(away, F_OK) != 0);
+}
+
 int main(void)
 {
 	char error[256];
@@ -199,6 +243,7 @@ int main(void)
 	test_rename();
 	test_delete();
 	test_copy();
+	test_move();
 	CHECK(files_ops_delete(root, error, sizeof(error)));
 	return check_report();
 }

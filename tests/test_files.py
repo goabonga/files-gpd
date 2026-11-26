@@ -709,6 +709,34 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"alpha_dir: cannot go inside itself")
             self.assertFalse((self.root / "alpha_dir" / "alpha_dir").exists())
 
+    def test_move(self):
+        (self.root / "beta.txt").write_text("beta")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jjm")
+            self.pick_folder(master, 1)
+            self.read_until(master, b"Move into")
+            os.write(master, b"\r")
+            self.wait_absent(master, b"Move into")
+            self.wait_absent(master, b"beta.txt")
+            self.assertEqual((self.root / "alpha_dir" / "beta.txt").read_text(), "beta")
+            self.assertFalse((self.root / "beta.txt").exists())
+            os.write(master, b"l")
+            self.read_until(master, b"beta.txt")
+            # Up from alpha_dir with "..", which selects alpha_dir, then
+            # "." above it with Enter.
+            os.write(master, b"jm")
+            self.read_until(master, b"Select folder")
+            os.write(master, b"k\r")
+            self.read_until(master, b"[D] alpha_dir")
+            os.write(master, b"k\r")
+            self.wait_absent(master, b"Select folder")
+            self.read_until(master, b"Move into")
+            os.write(master, b"\x7f" * 8 + b"delta.txt\r")
+            self.read_until(master, b"> delta.txt")
+            self.assertEqual((self.root / "delta.txt").read_text(), "beta")
+            self.assertFalse((self.root / "alpha_dir" / "beta.txt").exists())
+
     def test_help_close_button(self):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")
