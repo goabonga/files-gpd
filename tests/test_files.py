@@ -281,6 +281,23 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"j")
             self.read_until(master, b"row 001")
 
+    def test_preview_scrollbar(self):
+        (self.root / "beta.txt").write_text("".join(f"row {n:03}\n" for n in range(1, 201)))
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jj" + TAB)
+            self.read_until(master, b"row 001")
+            self.read_until(master, b"#")
+            # The thumb, at the top of the track (rows 3 to 22 of the last
+            # column), dragged to its bottom shows the last rows.
+            self.drag(master, [3, 10, 22], 79)
+            self.read_until(master, b"row 200")
+            self.wait_absent(master, b"row 001")
+            # Above the thumb: a page up.
+            self.click(master, 3, 79)
+            self.wait_absent(master, b"row 200")
+            self.assertIn(b"beta.txt", self.footer(master))
+
     def test_info_panel_needs_80_columns(self):
         with self.session() as (master, slave, process):
             self.read_until(master, b"Permissions")
