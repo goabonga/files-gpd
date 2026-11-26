@@ -669,6 +669,46 @@ class FilesTests(unittest.TestCase):
             os.write(master, b"d")
             self.read_until(master, b"project: the root of the tree")
 
+    def pick_folder(self, master, steps, key=b" "):
+        """Moves steps rows down the open folder picker, then chooses."""
+        self.read_until(master, b"Select folder")
+        os.write(master, b"j" * steps + key)
+        self.wait_absent(master, b"Select folder")
+
+    def test_copy(self):
+        (self.root / "beta.txt").write_text("beta")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"beta.txt")
+            os.write(master, b"jjc")
+            self.read_until(master, b"Select folder")
+            os.write(master, ESC)
+            self.wait_absent(master, b"Select folder")
+            self.assertNotIn(b"Copy into", self.screens[master].text())
+            # Into alpha_dir, the row after ".", where the picker starts.
+            os.write(master, b"c")
+            self.pick_folder(master, 1)
+            self.read_until(master, b"Copy into")
+            os.write(master, b"\r")
+            self.wait_absent(master, b"Copy into")
+            self.assertEqual((self.root / "alpha_dir" / "beta.txt").read_text(), "beta")
+            self.assertEqual((self.root / "beta.txt").read_text(), "beta")
+            os.write(master, b"c")
+            self.pick_folder(master, 1)
+            os.write(master, b"\r")
+            self.read_until(master, b"alpha_dir/beta.txt: already exists")
+            # Beside it under another name: "." with Enter.
+            os.write(master, b"c")
+            self.pick_folder(master, 0, b"\r")
+            self.read_until(master, b"Copy into")
+            os.write(master, b"\x7f" * 8 + b"delta.txt\r")
+            self.read_until(master, b"> delta.txt")
+            self.assertEqual((self.root / "delta.txt").read_text(), "beta")
+            os.write(master, b"kkc")
+            self.pick_folder(master, 1)
+            os.write(master, b"\r")
+            self.read_until(master, b"alpha_dir: cannot go inside itself")
+            self.assertFalse((self.root / "alpha_dir" / "alpha_dir").exists())
+
     def test_help_close_button(self):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")

@@ -119,25 +119,86 @@ static void test_delete(void)
 	CHECK(strstr(error, "No such file or directory") != NULL);
 }
 
-/* Removes the files the tests leave, then the folder. */
-static void clean(void)
+static mode_t mode_of(const char *name)
 {
-	const char *names[] = {"two.txt", "three.txt"};
 	char path[160];
+	struct stat st;
 
-	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-		make_path(path, sizeof(path), names[i]);
-		unlink(path);
-	}
-	CHECK(rmdir(root) == 0);
+	make_path(path, sizeof(path), name);
+	return lstat(path, &st) == 0 ? st.st_mode & 07777u : 0;
+}
+
+static void test_copy(void)
+{
+	char path[160], copied[160], expected[160], error[256], link[160];
+
+	write_text("song.txt", "la");
+	make_path(path, sizeof(path), "song.txt");
+	CHECK(chmod(path, 0640) == 0);
+	/* A name in the same folder. */
+	make_path(expected, sizeof(expected), "copy.txt");
+	CHECK(files_ops_copy(path, "copy.txt", copied, sizeof(copied), error,
+			     sizeof(error)));
+	CHECK(strcmp(copied, expected) == 0);
+	CHECK(holds("copy.txt", "la") && holds("song.txt", "la"));
+	CHECK(mode_of("copy.txt") == 0640);
+	/* Into a folder that exists, given relative or absolute. */
+	make_path(path, sizeof(path), "box");
+	CHECK(mkdir(path, 0750) == 0);
+	make_path(path, sizeof(path), "song.txt");
+	CHECK(files_ops_copy(path, "box/", copied, sizeof(copied), error,
+			     sizeof(error)));
+	CHECK(holds("box/song.txt", "la"));
+	CHECK(!files_ops_copy(path, "box", copied, sizeof(copied), error,
+			      sizeof(error)));
+	CHECK(strstr(error, "box/song.txt: already exists") != NULL);
+	make_path(expected, sizeof(expected), "box/other.txt");
+	CHECK(files_ops_copy(path, expected, copied, sizeof(copied), error,
+			     sizeof(error)));
+	CHECK(holds("box/other.txt", "la"));
+	/* A folder with what it holds, its link as a link. */
+	make_path(path, sizeof(path), "box/inner");
+	CHECK(mkdir(path, 0700) == 0);
+	write_text("box/inner/deep.txt", "deep");
+	make_path(path, sizeof(path), "box/link");
+	CHECK(symlink("inner/deep.txt", path) == 0);
+	make_path(path, sizeof(path), "box");
+	CHECK(files_ops_copy(path, "crate", copied, sizeof(copied), error,
+			     sizeof(error)));
+	CHECK(holds("crate/song.txt", "la") &&
+	      holds("crate/inner/deep.txt", "deep"));
+	CHECK(mode_of("crate") == 0750 && mode_of("crate/inner") == 0700);
+	make_path(path, sizeof(path), "crate/link");
+	ssize_t n = readlink(path, link, sizeof(link) - 1);
+	CHECK(n == (ssize_t)strlen("inner/deep.txt"));
+	link[n > 0 ? n : 0] = '\0';
+	CHECK(strcmp(link, "inner/deep.txt") == 0);
+	/* The new path comes from the real folder. */
+	make_path(path, sizeof(path), "song.txt");
+	make_path(expected, sizeof(expected), "plain.txt");
+	CHECK(files_ops_copy(path, "box/../plain.txt", copied, sizeof(copied),
+			     error, sizeof(error)));
+	CHECK(strcmp(copied, expected) == 0 && holds("plain.txt", "la"));
+	/* Never inside itself, nor to nothing. */
+	make_path(path, sizeof(path), "box");
+	CHECK(!files_ops_copy(path, "box/inner", copied, sizeof(copied), error,
+			      sizeof(error)));
+	CHECK(strcmp(error, "box: cannot go inside itself") == 0);
+	CHECK(!present("box/inner/box"));
+	CHECK(!files_ops_copy(path, "", copied, sizeof(copied), error,
+			      sizeof(error)));
+	CHECK(strcmp(error, "not a valid destination") == 0);
 }
 
 int main(void)
 {
+	char error[256];
+
 	if (!mkdtemp(root))
 		return 1;
 	test_rename();
 	test_delete();
-	clean();
+	test_copy();
+	CHECK(files_ops_delete(root, error, sizeof(error)));
 	return check_report();
 }
