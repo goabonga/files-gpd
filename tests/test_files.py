@@ -233,6 +233,16 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"Permissions")
             self.wait_absent(master, b"first line")
 
+    def test_click_on_the_tabs(self):
+        with self.session() as (master, _, _):
+            labels = self.read_until(master, b"Permissions").splitlines()[1]
+            self.click(master, 1, labels.index(b"Preview"))
+            self.read_until(master, b"alpha_dir/")
+            self.wait_absent(master, b"Permissions")
+            self.click(master, 1, labels.index(b"Info"))
+            self.read_until(master, b"Permissions")
+            self.assertIn(b"1/3", self.footer(master))
+
     def test_binary_preview(self):
         (self.root / "beta.txt").write_bytes(b"\x7fELF\x02\x01\x01\x00" + bytes(56))
         with self.session() as (master, _, _):
