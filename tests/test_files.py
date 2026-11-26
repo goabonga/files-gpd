@@ -281,6 +281,25 @@ class FilesTests(unittest.TestCase):
         cell = b"%d;%d" % (column + 1, row + 1)
         os.write(master, b"\x1b[<0;" + cell + b"M\x1b[<0;" + cell + b"m")
 
+    def test_tree_click(self):
+        with self.session() as (master, _, process):
+            self.read_until(master, b"beta.txt")
+            rows = self.screens[master].text().splitlines()
+            beta = next(row for row, line in enumerate(rows) if b"beta.txt" in line)
+            alpha = next(row for row, line in enumerate(rows) if b"alpha_dir" in line)
+            self.click(master, beta, 10)
+            self.read_until(master, b"3/3")
+            self.click(master, alpha, 10)
+            self.read_until(master, b"2/3")
+            self.assertNotIn(b"gamma.py", self.screens[master].text())
+            self.click(master, alpha, 10)
+            self.read_until(master, b"gamma.py")
+            self.read_until(master, b"2/4")
+            self.click(master, 20, 10)
+            self.settle(master)
+            self.assertIn(b"2/4", self.footer(master))
+            self.assertIsNone(process.poll())
+
     def test_help_close_button(self):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")
