@@ -20,6 +20,7 @@ static const struct {
     {FILES_ACT_OPEN, 1, "Expand or collapse the selected folder"},
     {FILES_ACT_CLOSE, 1, "Collapse the folder or select its parent"},
     {FILES_ACT_RENAME, 2, "Rename the selected entry"},
+    {FILES_ACT_DELETE, 2, "Delete the selected entry"},
     {FILES_ACT_SWITCH_PANEL, 3, "Switch between the details and the preview"},
     {FILES_ACT_SCROLL_DOWN, 3, "Scroll the panel down half a page"},
     {FILES_ACT_SCROLL_UP, 3, "Scroll the panel up half a page"},

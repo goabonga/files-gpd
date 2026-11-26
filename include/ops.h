@@ -19,4 +19,8 @@
 bool files_ops_rename(const char *path, const char *name, char *renamed,
 		      size_t size, char *error, size_t cap);
 
+/* Deletes path, a folder with everything it holds; symbolic links are
+ * removed, never followed. */
+bool files_ops_delete(const char *path, char *error, size_t cap);
+
 #endif /* FILES_OPS_H */

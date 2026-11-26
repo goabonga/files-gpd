@@ -35,7 +35,7 @@
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
 
 /* The operation whose dialog is open. */
-typedef enum files_op { OP_NONE, OP_RENAME } files_op;
+typedef enum files_op { OP_NONE, OP_RENAME, OP_DELETE } files_op;
 
 static const char *const panel_labels[PANEL_COUNT] = {"Info", "Preview"};
 
@@ -47,6 +47,7 @@ typedef struct files_view {
 	char target[4096]; /* the entry of the operation */
 	char input[4096];
 	ctui_prompt prompt;
+	ctui_confirm confirm;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
 	bool tree_moved; /* the rows of the tree left the selection */
@@ -314,6 +315,8 @@ static void draw(files_view *v)
 	curs_set(v->op == OP_RENAME);
 	if (v->op == OP_RENAME)
 		ctui_prompt_draw(&v->prompt);
+	else if (v->op == OP_DELETE)
+		ctui_confirm_draw(&v->confirm);
 	ctui_style_end();
 	refresh();
 	ctui_image_flush(NULL);
@@ -378,7 +381,11 @@ static void start(files_view *v, files_op op)
 	}
 	snprintf(v->target, sizeof(v->target), "%s", entry->path);
 	snprintf(v->input, sizeof(v->input), "%s", entry->name);
-	ctui_prompt_init(&v->prompt, "Rename to", v->input, sizeof(v->input));
+	if (op == OP_DELETE)
+		ctui_confirm_init(&v->confirm, "Delete", entry->name);
+	else
+		ctui_prompt_init(&v->prompt, "Rename to", v->input,
+				 sizeof(v->input));
 	v->op = op;
 }
 
@@ -387,8 +394,13 @@ static void run(files_view *v)
 {
 	char done[4096];
 
-	if (files_ops_rename(v->target, v->input, done, sizeof(done),
-			     v->message, sizeof(v->message)))
+	if (v->op == OP_DELETE) {
+		if (files_ops_delete(v->target, v->message, sizeof(v->message)))
+			reload(v, NULL);
+		else
+			reload(v, v->target); /* a part may be gone */
+	} else if (files_ops_rename(v->target, v->input, done, sizeof(done),
+				    v->message, sizeof(v->message)))
 		reload(v, done);
 }
 
@@ -398,11 +410,13 @@ static bool handle(files_view *v, int key)
 	files_action action = files_config_action(&v->config, key);
 
 	if (v->op != OP_NONE) {
-		ctui_dialog_result result = ctui_prompt_key(&v->prompt, key);
-		if (result != CTUI_DIALOG_OPEN)
-			v->op = OP_NONE;
+		ctui_dialog_result result =
+		    v->op == OP_DELETE ? ctui_confirm_key(&v->confirm, key)
+				       : ctui_prompt_key(&v->prompt, key);
 		if (result == CTUI_DIALOG_ACCEPTED)
 			run(v);
+		if (result != CTUI_DIALOG_OPEN)
+			v->op = OP_NONE;
 		return true;
 	}
 	v->message[0] = '\0';
@@ -415,8 +429,8 @@ static bool handle(files_view *v, int key)
 	}
 	if (action == FILES_ACT_QUIT)
 		return false;
-	if (action == FILES_ACT_RENAME) {
-		start(v, OP_RENAME);
+	if (action == FILES_ACT_RENAME || action == FILES_ACT_DELETE) {
+		start(v, action == FILES_ACT_DELETE ? OP_DELETE : OP_RENAME);
 		return true;
 	}
 	if (action == FILES_ACT_SWITCH_PANEL) {
@@ -543,6 +557,15 @@ static void mouse(files_view *v)
 		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
 			continue;
+		if (v->op == OP_DELETE) {
+			int hit = ctui_confirm_hit(&v->confirm, LINES, COLS,
+						   event.y, event.x);
+			if (hit == 1)
+				run(v);
+			if (hit >= 0)
+				v->op = OP_NONE;
+			continue;
+		}
 		if (v->op != OP_NONE) {
 			if (ctui_prompt_close_hit(&v->prompt, LINES, COLS,
 						  event.y, event.x))
