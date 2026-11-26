@@ -30,4 +30,9 @@ bool files_ops_delete(const char *path, char *error, size_t cap);
 bool files_ops_copy(const char *path, const char *to, char *copied, size_t size,
 		    char *error, size_t cap);
 
+/* Moves path to to, found as for files_ops_copy, and writes the new path to
+ * moved; to another file system it is copied, then deleted. */
+bool files_ops_move(const char *path, const char *to, char *moved, size_t size,
+		    char *error, size_t cap);
+
 #endif /* FILES_OPS_H */

@@ -238,3 +238,16 @@ bool files_ops_copy(const char *path, const char *to, char *copied, size_t size,
 	return destination(path, to, copied, size, error, cap) &&
 	       copy_tree(path, copied, error, cap);
 }
+
+bool files_ops_move(const char *path, const char *to, char *moved, size_t size,
+		    char *error, size_t cap)
+{
+	if (!destination(path, to, moved, size, error, cap))
+		return false;
+	if (rename(path, moved) == 0)
+		return true;
+	if (errno != EXDEV)
+		return fail(error, cap, moved);
+	return copy_tree(path, moved, error, cap) &&
+	       files_ops_delete(path, error, cap);
+}

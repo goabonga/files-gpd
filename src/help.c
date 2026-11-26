@@ -20,6 +20,7 @@ static const struct {
     {FILES_ACT_OPEN, 1, "Expand or collapse the selected folder"},
     {FILES_ACT_CLOSE, 1, "Collapse the folder or select its parent"},
     {FILES_ACT_COPY, 2, "Copy the selected entry"},
+    {FILES_ACT_MOVE, 2, "Move the selected entry"},
     {FILES_ACT_RENAME, 2, "Rename the selected entry"},
     {FILES_ACT_DELETE, 2, "Delete the selected entry"},
     {FILES_ACT_SWITCH_PANEL, 3, "Switch between the details and the preview"},

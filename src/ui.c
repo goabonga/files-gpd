@@ -36,7 +36,21 @@
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
 
 /* The operation whose dialog is open. */
-typedef enum files_op { OP_NONE, OP_COPY, OP_RENAME, OP_DELETE } files_op;
+typedef enum files_op {
+	OP_NONE,
+	OP_COPY,
+	OP_MOVE,
+	OP_RENAME,
+	OP_DELETE
+} files_op;
+
+/* The operation of each action. */
+static const files_op action_ops[FILES_ACT_COUNT] = {
+    [FILES_ACT_COPY] = OP_COPY,
+    [FILES_ACT_MOVE] = OP_MOVE,
+    [FILES_ACT_RENAME] = OP_RENAME,
+    [FILES_ACT_DELETE] = OP_DELETE,
+};
 
 static const char *const panel_labels[PANEL_COUNT] = {"Info", "Preview"};
 
@@ -48,7 +62,7 @@ typedef struct files_view {
 	char target[4096]; /* the entry of the operation */
 	char input[4096];
 	char question[4200]; /* of the prompt */
-	bool picking;	     /* the folder of a copy is being chosen */
+	bool picking; /* the folder of a copy or a move is being chosen */
 	ctui_picker picker;
 	char folder[CTUI_PICKER_PATH]; /* the chosen one */
 	ctui_prompt prompt;
@@ -388,7 +402,7 @@ static void start(files_view *v, files_op op)
 	}
 	snprintf(v->target, sizeof(v->target), "%s", entry->path);
 	snprintf(v->input, sizeof(v->input), "%s", entry->name);
-	if (op == OP_COPY) {
+	if (op == OP_COPY || op == OP_MOVE) {
 		char folder[4096];
 		snprintf(folder, sizeof(folder), "%.*s",
 			 (int)(strrchr(entry->path, '/') - entry->path),
@@ -408,8 +422,8 @@ static void start(files_view *v, files_op op)
 	v->op = op;
 }
 
-/* The picker of a copy gave result: a chosen folder leads to the prompt of
- * the name there, anything but OPEN closes the picker. */
+/* The picker of a copy or a move gave result: a chosen folder leads to the
+ * prompt of the name there, anything but OPEN closes the picker. */
 static void picked(files_view *v, ctui_dialog_result result)
 {
 	char where[4096];
@@ -419,7 +433,8 @@ static void picked(files_view *v, ctui_dialog_result result)
 	v->picking = false;
 	if (result == CTUI_DIALOG_ACCEPTED) {
 		snprintf(v->folder, sizeof(v->folder), "%s", v->picker.chosen);
-		snprintf(v->question, sizeof(v->question), "Copy into %s as",
+		snprintf(v->question, sizeof(v->question), "%s into %s as",
+			 v->op == OP_MOVE ? "Move" : "Copy",
 			 home_relative(v->folder, where, sizeof(where)));
 		ctui_prompt_init(&v->prompt, v->question, v->input,
 				 sizeof(v->input));
@@ -438,12 +453,13 @@ static void run(files_view *v)
 			reload(v, NULL);
 		else
 			reload(v, v->target); /* a part may be gone */
-	} else if (v->op == OP_COPY) {
+	} else if (v->op == OP_COPY || v->op == OP_MOVE) {
 		char to[sizeof(v->folder) + sizeof(v->input)];
 		snprintf(to, sizeof(to), "%s/%s",
 			 strcmp(v->folder, "/") ? v->folder : "", v->input);
-		if (files_ops_copy(v->target, to, done, sizeof(done),
-				   v->message, sizeof(v->message)))
+		if ((v->op == OP_COPY ? files_ops_copy : files_ops_move)(
+			v->target, to, done, sizeof(done), v->message,
+			sizeof(v->message)))
 			reload(v, done);
 		else
 			reload(v, v->target); /* a part may be there */
@@ -486,11 +502,8 @@ static bool handle(files_view *v, int key)
 	}
 	if (action == FILES_ACT_QUIT)
 		return false;
-	if (action == FILES_ACT_COPY || action == FILES_ACT_RENAME ||
-	    action == FILES_ACT_DELETE) {
-		start(v, action == FILES_ACT_COPY     ? OP_COPY
-			 : action == FILES_ACT_DELETE ? OP_DELETE
-						      : OP_RENAME);
+	if (action != FILES_ACT_COUNT && action_ops[action] != OP_NONE) {
+		start(v, action_ops[action]);
 		return true;
 	}
 	if (action == FILES_ACT_SWITCH_PANEL) {
