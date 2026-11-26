@@ -106,6 +106,10 @@ the name of the copy there, the entry's own by default. A folder is copied
 with everything it holds, links as links and modes kept, but never inside
 itself.
 .TP
+\fBm\fR
+Move the selected entry, into a folder chosen and under a name given as
+for \fBc\fR; to another file system it is copied, then deleted.
+.TP
 \fBr\fR
 Rename the selected entry in its folder.
 .TP
@@ -149,7 +153,7 @@ files \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBscroll_down\fR, \fBscroll_up\fR, \fBcopy\fR, \fBrename\fR, \fBdelete\fR, \fBhelp\fR, \fBquit\fR)
+Binds each action (\fBup\fR, \fBdown\fR, \fBpage_up\fR, \fBpage_down\fR, \fBfirst\fR, \fBlast\fR, \fBopen\fR, \fBclose\fR, \fBswitch_panel\fR, \fBscroll_down\fR, \fBscroll_up\fR, \fBcopy\fR, \fBmove\fR, \fBrename\fR, \fBdelete\fR, \fBhelp\fR, \fBquit\fR)
 to a shortcut or to a list of up to four: a printable character
 (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR,
 \fBUp\fR, \fBDown\fR, \fBLeft\fR, \fBRight\fR, \fBHome\fR, \fBEnd\fR,
