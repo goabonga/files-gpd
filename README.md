@@ -93,6 +93,7 @@ ctui draws ASCII stand-ins such as `[D]` and `>`.
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
 | `c` | Copy the selected entry |
+| `m` | Move the selected entry |
 | `r` | Rename the selected entry |
 | `d`, `Delete` | Delete the selected entry |
 | `Tab` | Switch between the Info and Preview tabs |
@@ -109,11 +110,12 @@ selection stays where it is until a key moves it. The keys and the colours
 can be changed in the
 [configuration](#configuration).
 
-Copying opens a folder picker on the folder of the entry: `Enter` opens a
-folder, `Space` chooses the highlighted one and `Enter` on `.` the one being
-browsed, `Backspace` goes up and `Esc` cancels. A prompt then asks for the
-name of the copy there, the entry's own by default. A folder is copied with
-everything it holds, links as links and modes kept, but never inside itself.
+Copying and moving open a folder picker on the folder of the entry: `Enter`
+opens a folder, `Space` chooses the highlighted one and `Enter` on `.` the
+one being browsed, `Backspace` goes up and `Esc` cancels. A prompt then asks
+for the name of the entry there, its own by default. A folder is copied with
+everything it holds, links as links and modes kept, but never inside itself;
+moving to another file system copies, then deletes.
 Renaming asks for the new name of the selected entry, in the same folder.
 Deleting asks for a confirmation (`y` or `n`) and removes a folder with
 everything it holds; symbolic links are removed, never followed.
@@ -136,7 +138,7 @@ files --check-config                                 # validate the file
 
 `[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
 `first`, `last`, `open`, `close`, `switch_panel`, `scroll_down`, `scroll_up`,
-`copy`, `rename`, `delete`, `help`, `quit`) to a shortcut or to a list of up to four: a printable
+`copy`, `move`, `rename`, `delete`, `help`, `quit`) to a shortcut or to a list of up to four: a printable
 character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`, `Down`,
 `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`,
 `Backspace` or `Delete`. An empty list disables an action, except `quit`; a
