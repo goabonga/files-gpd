@@ -69,9 +69,10 @@ ctui draws ASCII stand-ins such as `[D]` and `>`.
 The shortcuts dialog lists the keys of the current configuration; `Esc`,
 `Enter`, `q` or a click on its close button closes it. A click on an
 entry of the tree selects it, and a click on the selected folder expands or
-collapses it. A click on the scrollbar of the tree moves it a page, and its
-thumb follows a drag; the selection stays where it is until a key moves it.
-The keys and the colours can be changed in the
+collapses it; a click on `Info` or `Preview` shows that tab. A click on the
+scrollbar of the tree moves it a page, and its thumb follows a drag; the
+selection stays where it is until a key moves it. The keys and the colours
+can be changed in the
 [configuration](#configuration).
 
 ## Configuration
