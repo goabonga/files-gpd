@@ -145,6 +145,25 @@ static bool handle(files_view *v, int key)
 	return true;
 }
 
+/* Applies the mouse events behind a KEY_MOUSE: a click on the close button
+ * of the shortcuts closes them. */
+static void mouse(files_view *v)
+{
+	MEVENT event;
+
+	while (getmouse(&event) == OK) {
+		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
+			continue;
+		if (v->help_visible) {
+			if (ctui_helpview_click(&v->help.view, LINES, COLS,
+						event.y, event.x) ==
+			    CTUI_DIALOG_CANCELLED)
+				v->help_visible = false;
+			continue;
+		}
+	}
+}
+
 static int loop(files_view *v)
 {
 	for (;;) {
@@ -154,6 +173,8 @@ static int loop(files_view *v)
 			return 1;
 		if (key == KEY_RESIZE)
 			clearok(stdscr, true);
+		else if (key == KEY_MOUSE)
+			mouse(v);
 		else if (!handle(v, key))
 			return 0;
 	}
@@ -193,6 +214,8 @@ int files_run(const char *root)
 		set_escdelay(25);
 		files_config_apply(&v->config);
 		ctui_terminal_register_keys();
+		mouseinterval(0);
+		mousemask(BUTTON1_PRESSED, NULL);
 		status = loop(v);
 	}
 	endwin();
