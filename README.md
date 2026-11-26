@@ -92,6 +92,7 @@ ctui draws ASCII stand-ins such as `[D]` and `>`.
 | `Home`, `End` | Select the first or last entry |
 | `Enter`, `Right` / `l` | Expand or collapse the selected folder |
 | `Left` / `h` | Collapse the folder or select its parent |
+| `r` | Rename the selected entry |
 | `Tab` | Switch between the Info and Preview tabs |
 | `Ctrl+D`, `Ctrl+U` | Scroll the tab down or up half a page |
 | `F1`, `?` | Show the keyboard shortcuts |
@@ -105,6 +106,11 @@ scrollbar of the tree moves it a page, and its thumb follows a drag; the
 selection stays where it is until a key moves it. The keys and the colours
 can be changed in the
 [configuration](#configuration).
+
+Renaming asks for the new name of the selected entry, in the same folder.
+files never overwrites an entry that exists and leaves the root of the tree
+as it is; an operation that fails says why in the status bar. The tree is
+read again afterwards, with the same folders expanded.
 
 ## Configuration
 
@@ -121,7 +127,7 @@ files --check-config                                 # validate the file
 
 `[keybindings]` binds each action (`up`, `down`, `page_up`, `page_down`,
 `first`, `last`, `open`, `close`, `switch_panel`, `scroll_down`, `scroll_up`,
-`help`, `quit`) to a shortcut or to a list of up to four: a printable
+`rename`, `help`, `quit`) to a shortcut or to a list of up to four: a printable
 character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1` to `F24`, `Up`, `Down`,
 `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Space`,
 `Backspace` or `Delete`. An empty list disables an action, except `quit`; a
