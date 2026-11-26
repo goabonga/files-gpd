@@ -145,8 +145,27 @@ static bool handle(files_view *v, int key)
 	return true;
 }
 
+/* A left press on row y of the tree selects the entry there; on the
+ * selected entry it expands or collapses that folder. */
+static void click_tree(files_view *v, int y)
+{
+	int row = y - 1;
+	char error[sizeof(v->message)];
+
+	if (row < 0 || row >= tree_rows())
+		return;
+	size_t index = v->tree.top + (size_t)row;
+	if (index >= v->tree.count)
+		return;
+	v->message[0] = '\0';
+	if (index != v->tree.selected)
+		v->tree.selected = index;
+	else if (!ctui_tree_toggle(&v->tree, index, error, sizeof(error)))
+		snprintf(v->message, sizeof(v->message), "%s", error);
+}
+
 /* Applies the mouse events behind a KEY_MOUSE: a click on the close button
- * of the shortcuts closes them. */
+ * of the shortcuts closes them, a click on the tree selects or opens. */
 static void mouse(files_view *v)
 {
 	MEVENT event;
@@ -161,6 +180,7 @@ static void mouse(files_view *v)
 				v->help_visible = false;
 			continue;
 		}
+		click_tree(v, event.y);
 	}
 }
 
