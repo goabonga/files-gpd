@@ -23,6 +23,7 @@
 
 #define BRAND_UNICODE "\xef\x81\xbc" /* the open folder of the ctui tree */
 #define BRAND_ASCII "[F]"
+#define WHEEL_ROWS 3	     /* scrolled by a notch of the wheel */
 #define PANEL_MIN_COLUMNS 80 /* narrower terminals show the tree alone */
 
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
@@ -277,11 +278,27 @@ static void click_tabs(files_view *v, int x)
 		ctui_tabpanel_select(&v->tabs, (size_t)tab);
 }
 
+/* A notch of the wheel at column x, dir 1 down or -1 up: it scrolls the
+ * shortcuts when they are open, else the tab under the pointer or the
+ * tree, like their scrollbars. */
+static void wheel(files_view *v, int x, int dir)
+{
+	int panel = panel_width();
+
+	if (v->help_visible)
+		ctui_helpview_wheel(&v->help.view, LINES, COLS, dir);
+	else if (panel && x >= COLS - panel) {
+		if (ctui_scrollbar_wheel(&v->panel_bar, dir * WHEEL_ROWS))
+			scroll_panel(v);
+	} else if (ctui_scrollbar_wheel(&v->scrollbar, dir * WHEEL_ROWS))
+		scroll_tree(v);
+}
+
 /* Applies the mouse events behind a KEY_MOUSE: a click on the close button
  * of the shortcuts closes them, a click on the tree selects or opens, its
  * scrollbar scrolls it by a page or follows a drag of its thumb, a click on
- * a label of the panel shows its tab, and the scrollbar of the tab scrolls
- * it like that of the tree. */
+ * a label of the panel shows its tab, the scrollbar of the tab scrolls it
+ * like that of the tree, and the wheel scrolls what is under the pointer. */
 static void mouse(files_view *v)
 {
 	MEVENT event;
@@ -300,6 +317,12 @@ static void mouse(files_view *v)
 		if (v->panel_bar.dragging) {
 			if (ctui_scrollbar_drag(&v->panel_bar, event.y))
 				scroll_panel(v);
+			continue;
+		}
+		if (event.bstate &
+		    (mmask_t)(BUTTON4_PRESSED | BUTTON5_PRESSED)) {
+			wheel(v, event.x,
+			      event.bstate & (mmask_t)BUTTON4_PRESSED ? -1 : 1);
 			continue;
 		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
@@ -385,7 +408,8 @@ int files_run(const char *root)
 		mouseinterval(0);
 		/* Presses, releases and the moves between them, for drags. */
 		mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED |
-			      REPORT_MOUSE_POSITION,
+			      REPORT_MOUSE_POSITION | BUTTON4_PRESSED |
+			      BUTTON5_PRESSED,
 			  NULL);
 		drag_reports(true);
 		ctui_tabpanel_init(&v->tabs, panel_labels, PANEL_COUNT);
