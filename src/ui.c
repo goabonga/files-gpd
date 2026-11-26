@@ -26,6 +26,7 @@ typedef struct files_view {
 	bool help_visible;
 	ctui_tree tree;
 	ctui_scrollbar scrollbar;
+	bool tree_moved;   /* the rows of the tree left the selection */
 	char message[256]; /* the last tree error, until the next key */
 } files_view;
 
@@ -71,7 +72,12 @@ static void draw_tree(files_view *v)
 
 	if (rows < 1 || width < 1)
 		return;
-	ctui_tree_scroll(&v->tree, (size_t)rows);
+	size_t last =
+	    v->tree.count > (size_t)rows ? v->tree.count - (size_t)rows : 0;
+	if (!v->tree_moved)
+		ctui_tree_scroll(&v->tree, (size_t)rows);
+	else if (v->tree.top > last)
+		v->tree.top = last;
 	ctui_scrollbar_set(&v->scrollbar, v->tree.count, (size_t)rows,
 			   v->tree.top);
 	bool scrolling = v->tree.count > (size_t)rows && width > 1;
@@ -138,6 +144,7 @@ static bool handle(files_view *v, int key)
 	int rows = tree_rows();
 	char error[sizeof(v->message)];
 	v->message[0] = '\0';
+	v->tree_moved = false;
 	if (ctui_tree_key(&v->tree, tree_keys[action],
 			  rows > 0 ? (size_t)rows : 1, error,
 			  sizeof(error)) == CTUI_TREE_ERROR)
@@ -164,13 +171,32 @@ static void click_tree(files_view *v, int y)
 		snprintf(v->message, sizeof(v->message), "%s", error);
 }
 
+/* Shows the rows of the tree from the offset of its scrollbar; the
+ * selection stays where it is, and so does the panel, until a key moves it
+ * into view again. */
+static void scroll_tree(files_view *v)
+{
+	v->tree.top = v->scrollbar.offset;
+	v->tree_moved = true;
+}
+
 /* Applies the mouse events behind a KEY_MOUSE: a click on the close button
- * of the shortcuts closes them, a click on the tree selects or opens. */
+ * of the shortcuts closes them, a click on the tree selects or opens, and
+ * its scrollbar scrolls it by a page or follows a drag of its thumb. */
 static void mouse(files_view *v)
 {
 	MEVENT event;
 
 	while (getmouse(&event) == OK) {
+		if (event.bstate & (mmask_t)BUTTON1_RELEASED) {
+			ctui_scrollbar_release(&v->scrollbar);
+			continue;
+		}
+		if (v->scrollbar.dragging) {
+			if (ctui_scrollbar_drag(&v->scrollbar, event.y))
+				scroll_tree(v);
+			continue;
+		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
 			continue;
 		if (v->help_visible) {
@@ -180,7 +206,10 @@ static void mouse(files_view *v)
 				v->help_visible = false;
 			continue;
 		}
-		click_tree(v, event.y);
+		if (ctui_scrollbar_press(&v->scrollbar, event.y, event.x))
+			scroll_tree(v);
+		else
+			click_tree(v, event.y);
 	}
 }
 
@@ -198,6 +227,14 @@ static int loop(files_view *v)
 		else if (!handle(v, key))
 			return 0;
 	}
+}
+
+/* ncurses asks an xterm for presses and releases only (mode 1000); a drag
+ * also needs the moves made with a button held (mode 1002). */
+static void drag_reports(bool on)
+{
+	fputs(on ? "\033[?1002h" : "\033[?1002l", stdout);
+	fflush(stdout);
 }
 
 int files_run(const char *root)
@@ -235,8 +272,13 @@ int files_run(const char *root)
 		files_config_apply(&v->config);
 		ctui_terminal_register_keys();
 		mouseinterval(0);
-		mousemask(BUTTON1_PRESSED, NULL);
+		/* Presses, releases and the moves between them, for drags. */
+		mousemask(BUTTON1_PRESSED | BUTTON1_RELEASED |
+			      REPORT_MOUSE_POSITION,
+			  NULL);
+		drag_reports(true);
 		status = loop(v);
+		drag_reports(false);
 	}
 	endwin();
 	delscreen(screen);
