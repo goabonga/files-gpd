@@ -300,6 +300,45 @@ class FilesTests(unittest.TestCase):
             self.assertIn(b"2/4", self.footer(master))
             self.assertIsNone(process.poll())
 
+    def drag(self, master, rows, column):
+        """A left press on the first of rows, moves to the others with the
+        button held, and the release on the last, counted from 0."""
+        cell = lambda row: b"%d;%d" % (column + 1, row + 1)
+        os.write(master, b"\x1b[<0;" + cell(rows[0]) + b"M")
+        for row in rows[1:]:
+            os.write(master, b"\x1b[<32;" + cell(row) + b"M")
+        os.write(master, b"\x1b[<0;" + cell(rows[-1]) + b"m")
+
+    def test_tree_scrollbar(self):
+        (self.root / "beta.txt").unlink()
+        for i in range(1, 41):
+            (self.root / "alpha_dir" / ("f%02d" % i)).write_text("")
+        with self.session() as (master, _, _):
+            self.read_until(master, b"alpha_dir")
+            # Drags need the moves with a button held, which ncurses does
+            # not ask for.
+            self.read_until(master, b"\x1b[?1002h", raw=True)
+            os.write(master, b"jl")
+            self.read_until(master, b"f20")
+            # The bar is the last column of the tree, its thumb at the top.
+            column = self.read_until(master, b"2/43").splitlines()[1].index(b"#")
+            # Below the thumb: a page down; the selection stays on alpha_dir.
+            self.click(master, 22, column)
+            self.read_until(master, b"f40")
+            self.wait_absent(master, b"f01")
+            self.assertIn(b"alpha_dir > ", self.footer(master))
+            self.assertIn(b" 2/43", self.footer(master))
+            # The thumb, now at the bottom, dragged back to the top.
+            self.drag(master, [20, 15, 8, 1], column)
+            self.read_until(master, b"f01")
+            self.wait_absent(master, b"f40")
+            # Scrolled off again, a key brings the selection back into view.
+            self.click(master, 22, column)
+            self.wait_absent(master, b"[D] alpha_dir")
+            os.write(master, b"j")
+            self.read_until(master, b"alpha_dir/f01")
+            self.read_until(master, b"[F] f01")
+
     def test_help_close_button(self):
         with self.session() as (master, _, process):
             self.read_until(master, b"beta.txt")
