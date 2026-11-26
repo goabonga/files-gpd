@@ -23,4 +23,11 @@ bool files_ops_rename(const char *path, const char *name, char *renamed,
  * removed, never followed. */
 bool files_ops_delete(const char *path, char *error, size_t cap);
 
+/* Copies path to to: into a folder that exists, under its own name, else to
+ * that path; a relative to starts from the folder of path. The new path
+ * goes to copied (size bytes). A folder is copied with everything it holds,
+ * links as links, modes kept; it cannot go inside itself. */
+bool files_ops_copy(const char *path, const char *to, char *copied, size_t size,
+		    char *error, size_t cap);
+
 #endif /* FILES_OPS_H */

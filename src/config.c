@@ -33,6 +33,7 @@ static const action_spec actions[FILES_ACT_COUNT] = {
     [FILES_ACT_SWITCH_PANEL] = {"switch_panel", {"Tab"}},
     [FILES_ACT_SCROLL_DOWN] = {"scroll_down", {"Ctrl+D"}},
     [FILES_ACT_SCROLL_UP] = {"scroll_up", {"Ctrl+U"}},
+    [FILES_ACT_COPY] = {"copy", {"c"}},
     [FILES_ACT_RENAME] = {"rename", {"r"}},
     [FILES_ACT_DELETE] = {"delete", {"d", "Delete"}},
     [FILES_ACT_HELP] = {"help", {"F1", "?"}},

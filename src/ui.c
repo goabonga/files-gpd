@@ -11,6 +11,7 @@
 
 #include <ctui/canvas.h>
 #include <ctui/image.h>
+#include <ctui/picker.h>
 #include <ctui/scrollbar.h>
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
@@ -35,7 +36,7 @@
 enum { PANEL_INFO, PANEL_PREVIEW, PANEL_COUNT };
 
 /* The operation whose dialog is open. */
-typedef enum files_op { OP_NONE, OP_RENAME, OP_DELETE } files_op;
+typedef enum files_op { OP_NONE, OP_COPY, OP_RENAME, OP_DELETE } files_op;
 
 static const char *const panel_labels[PANEL_COUNT] = {"Info", "Preview"};
 
@@ -46,6 +47,10 @@ typedef struct files_view {
 	files_op op;
 	char target[4096]; /* the entry of the operation */
 	char input[4096];
+	char question[4200]; /* of the prompt */
+	bool picking;	     /* the folder of a copy is being chosen */
+	ctui_picker picker;
+	char folder[CTUI_PICKER_PATH]; /* the chosen one */
 	ctui_prompt prompt;
 	ctui_confirm confirm;
 	ctui_tree tree;
@@ -312,11 +317,13 @@ static void draw(files_view *v)
 		ctui_statusbar_draw(LINES - 1, left, 2, right, 1);
 	if (v->help_visible)
 		ctui_helpview_draw(&v->help.view);
-	curs_set(v->op == OP_RENAME);
-	if (v->op == OP_RENAME)
-		ctui_prompt_draw(&v->prompt);
+	curs_set(v->op != OP_NONE && v->op != OP_DELETE && !v->picking);
+	if (v->picking)
+		ctui_picker_draw(&v->picker);
 	else if (v->op == OP_DELETE)
 		ctui_confirm_draw(&v->confirm);
+	else if (v->op != OP_NONE)
+		ctui_prompt_draw(&v->prompt);
 	ctui_style_end();
 	refresh();
 	ctui_image_flush(NULL);
@@ -381,12 +388,44 @@ static void start(files_view *v, files_op op)
 	}
 	snprintf(v->target, sizeof(v->target), "%s", entry->path);
 	snprintf(v->input, sizeof(v->input), "%s", entry->name);
-	if (op == OP_DELETE)
+	if (op == OP_COPY) {
+		char folder[4096];
+		snprintf(folder, sizeof(folder), "%.*s",
+			 (int)(strrchr(entry->path, '/') - entry->path),
+			 entry->path);
+		if (!ctui_picker_open(&v->picker, CTUI_PICKER_FOLDER, folder)) {
+			snprintf(v->message, sizeof(v->message), "%s",
+				 v->picker.error);
+			ctui_picker_free(&v->picker);
+			return;
+		}
+		v->picking = true;
+	} else if (op == OP_DELETE)
 		ctui_confirm_init(&v->confirm, "Delete", entry->name);
 	else
 		ctui_prompt_init(&v->prompt, "Rename to", v->input,
 				 sizeof(v->input));
 	v->op = op;
+}
+
+/* The picker of a copy gave result: a chosen folder leads to the prompt of
+ * the name there, anything but OPEN closes the picker. */
+static void picked(files_view *v, ctui_dialog_result result)
+{
+	char where[4096];
+
+	if (result == CTUI_DIALOG_OPEN)
+		return;
+	v->picking = false;
+	if (result == CTUI_DIALOG_ACCEPTED) {
+		snprintf(v->folder, sizeof(v->folder), "%s", v->picker.chosen);
+		snprintf(v->question, sizeof(v->question), "Copy into %s as",
+			 home_relative(v->folder, where, sizeof(where)));
+		ctui_prompt_init(&v->prompt, v->question, v->input,
+				 sizeof(v->input));
+	} else
+		v->op = OP_NONE;
+	ctui_picker_free(&v->picker);
 }
 
 /* Runs the accepted operation and shows its result in the tree. */
@@ -399,6 +438,15 @@ static void run(files_view *v)
 			reload(v, NULL);
 		else
 			reload(v, v->target); /* a part may be gone */
+	} else if (v->op == OP_COPY) {
+		char to[sizeof(v->folder) + sizeof(v->input)];
+		snprintf(to, sizeof(to), "%s/%s",
+			 strcmp(v->folder, "/") ? v->folder : "", v->input);
+		if (files_ops_copy(v->target, to, done, sizeof(done),
+				   v->message, sizeof(v->message)))
+			reload(v, done);
+		else
+			reload(v, v->target); /* a part may be there */
 	} else if (files_ops_rename(v->target, v->input, done, sizeof(done),
 				    v->message, sizeof(v->message)))
 		reload(v, done);
@@ -409,6 +457,15 @@ static bool handle(files_view *v, int key)
 {
 	files_action action = files_config_action(&v->config, key);
 
+	if (v->picking) {
+		ctui_rect box;
+		size_t rows =
+		    ctui_picker_geometry_for(&v->picker, LINES, COLS, &box)
+			? ctui_picker_rows(box.height)
+			: 1;
+		picked(v, ctui_picker_key(&v->picker, key, rows));
+		return true;
+	}
 	if (v->op != OP_NONE) {
 		ctui_dialog_result result =
 		    v->op == OP_DELETE ? ctui_confirm_key(&v->confirm, key)
@@ -429,8 +486,11 @@ static bool handle(files_view *v, int key)
 	}
 	if (action == FILES_ACT_QUIT)
 		return false;
-	if (action == FILES_ACT_RENAME || action == FILES_ACT_DELETE) {
-		start(v, action == FILES_ACT_DELETE ? OP_DELETE : OP_RENAME);
+	if (action == FILES_ACT_COPY || action == FILES_ACT_RENAME ||
+	    action == FILES_ACT_DELETE) {
+		start(v, action == FILES_ACT_COPY     ? OP_COPY
+			 : action == FILES_ACT_DELETE ? OP_DELETE
+						      : OP_RENAME);
 		return true;
 	}
 	if (action == FILES_ACT_SWITCH_PANEL) {
@@ -508,11 +568,16 @@ static void click_tabs(files_view *v, int x)
 
 /* A notch of the wheel at column x, dir 1 down or -1 up: it scrolls the
  * shortcuts when they are open, else the tab under the pointer or the
- * tree, like their scrollbars; nothing under the dialog of an operation. */
+ * tree, like their scrollbars; the folder picker when it is open, and
+ * nothing under the other dialogs of an operation. */
 static void wheel(files_view *v, int x, int dir)
 {
 	int panel = panel_width();
 
+	if (v->picking) {
+		ctui_picker_wheel(&v->picker, LINES, COLS, dir * WHEEL_ROWS);
+		return;
+	}
 	if (v->op != OP_NONE)
 		return; /* the dialog of an operation scrolls nothing */
 	if (v->help_visible)
@@ -557,6 +622,11 @@ static void mouse(files_view *v)
 		}
 		if (!(event.bstate & (mmask_t)BUTTON1_PRESSED))
 			continue;
+		if (v->picking) {
+			picked(v, ctui_picker_click(&v->picker, LINES, COLS,
+						    event.y, event.x));
+			continue;
+		}
 		if (v->op == OP_DELETE) {
 			int hit = ctui_confirm_hit(&v->confirm, LINES, COLS,
 						   event.y, event.x);
