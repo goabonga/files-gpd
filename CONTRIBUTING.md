@@ -19,8 +19,8 @@ and `clang-tidy`. The ctui installation must provide `ctui.pc`; set
 `PKG_CONFIG_PATH` if it is installed under a custom prefix.
 
 ```bash
-git clone https://github.com/goabonga/files.git
-cd files
+git clone https://github.com/goabonga/files-gpd.git
+cd files-gpd
 make
 ```
 

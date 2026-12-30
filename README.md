@@ -1,7 +1,7 @@
 # files
 
-[![ci](https://github.com/goabonga/files/actions/workflows/ci.yml/badge.svg)](https://github.com/goabonga/files/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/goabonga/files)](https://github.com/goabonga/files/releases)
+[![ci](https://github.com/goabonga/files-gpd/actions/workflows/ci.yml/badge.svg)](https://github.com/goabonga/files-gpd/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/goabonga/files-gpd)](https://github.com/goabonga/files-gpd/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A terminal file manager built with [ctui](https://github.com/goabonga/ctui):
