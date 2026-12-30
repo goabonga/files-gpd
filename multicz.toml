@@ -31,7 +31,7 @@ types = ["fix"]
 title = "Performance"
 types = ["perf"]
 
-[components.files]
+[components.files-gpd]
 # Curated: only what is compiled counts toward a release. Docs, tests, CI
 # and tooling are intentionally untracked; a release-relevant change in an
 # untracked file is invisible.
