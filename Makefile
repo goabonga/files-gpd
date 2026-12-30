@@ -21,9 +21,11 @@ HIGHLIGHT_LIBS = $(shell $(PKG_CONFIG) --libs source-highlight)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Iinclude $(CTUI_CFLAGS) $(JSON_CFLAGS) $(MAGIC_CFLAGS) $(ARCHIVE_CFLAGS) $(AV_CFLAGS) $(HIGHLIGHT_CFLAGS)
 LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS) $(MAGIC_LIBS) $(ARCHIVE_LIBS) $(AV_LIBS) $(HIGHLIGHT_LIBS)
 CFLAGS  ?= -O2
-CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Werror
+# Pass WERROR= to build with warnings only (what a package build does).
+WERROR  ?= -Werror
+CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR)
 CXXFLAGS ?= -O2
-CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic -Werror
+CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic $(WERROR)
 PREFIX  ?= /usr/local
 PYTHON  ?= python3
 SANITIZE ?= address,undefined
@@ -113,6 +115,7 @@ help: ## Show the targets and the build options.
 		'CPPFLAGS' 'Preprocessor flags; the dependency flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
 		'LDLIBS' 'Libraries; the dependency libraries are added.' \
+		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
 		'DESTDIR' 'Installation staging directory.' \
