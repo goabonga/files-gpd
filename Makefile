@@ -39,7 +39,7 @@ CXX_SOURCES := $(sort $(wildcard src/*.cpp))
 LIB_OBJ := $(filter-out $(BUILD)/main.o,$(APP_SOURCES:src/%.c=$(BUILD)/%.o)) \
 	$(CXX_SOURCES:src/%.cpp=$(BUILD)/%.o)
 
-.PHONY: all help test format format-check lint clean install
+.PHONY: all help test format format-check lint clean install uninstall
 
 all: $(BUILD)/files ## Build files (default target).
 
@@ -99,6 +99,11 @@ install: all ## Install files, its manual page and its language definitions unde
 	install -Dm755 $(BUILD)/files $(DESTDIR)$(PREFIX)/bin/files
 	install -Dm644 doc/files.1 $(DESTDIR)$(PREFIX)/share/man/man1/files.1
 	install -Dm644 $(LANGUAGES) -t $(DESTDIR)$(PREFIX)/share/files
+
+uninstall: ## Remove the files installed under PREFIX.
+	rm -f $(DESTDIR)$(PREFIX)/bin/files
+	rm -f $(DESTDIR)$(PREFIX)/share/man/man1/files.1
+	rm -rf $(DESTDIR)$(PREFIX)/share/files
 
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
