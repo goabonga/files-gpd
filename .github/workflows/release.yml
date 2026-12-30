@@ -234,7 +234,7 @@ jobs:
         run: |
           set -euo pipefail
           version=${TAG#v}
-          name="files-${version}-linux-x86_64"
+          name="files-gpd-${version}-linux-x86_64"
           mkdir -p "dist/${name}"
           cp build/files LICENSE README.md "dist/${name}/"
           tar -C dist -czf "dist/${name}.tar.gz" "$name"
