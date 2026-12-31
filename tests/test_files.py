@@ -178,6 +178,30 @@ class FilesTests(unittest.TestCase):
             self.read_until(master, b"1/3")
             self.assertIn(b"1/3", self.footer(master))
 
+    def test_footer_frames_the_segments_with_the_name_and_the_version(self):
+        version = self.cli("--version").stdout.strip()
+        with self.session() as (master, _, _):
+            footer = self.read_until(master, b"1/3 < " + version).splitlines()[-1]
+            self.assertRegex(footer, rb"^ files > ~/project > \. > +< 1/3 < " + re.escape(version) + rb"$")
+
+    def test_narrow_footer_gives_up_the_version_before_the_position(self):
+        version = self.cli("--version").stdout.strip()
+        with self.session() as (master, slave, process):
+            self.read_until(master, version)
+            # 24 columns of left run, 6 of position, 8 of version: the
+            # version needs 39 columns, the position 31.
+            for columns, kept, dropped in ((39, [b"1/3", version], []), (38, [b"1/3"], [version]),
+                                           (31, [b"1/3"], [version]), (30, [], [b"1/3", version])):
+                self.resize(slave, 24, columns)
+                os.kill(process.pid, signal.SIGWINCH)
+                self.settle(master)
+                footer = self.footer(master)
+                self.assertTrue(footer.startswith(b" files > ~/project > . >"), footer)
+                for text in kept:
+                    self.assertIn(text, footer)
+                for text in dropped:
+                    self.assertNotIn(text, footer)
+
     def test_navigate_and_expand(self):
         with self.session() as (master, _, _):
             self.read_until(master, b"beta.txt")
