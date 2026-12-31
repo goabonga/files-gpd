@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- **ui**: show the name and the version in the footer (`3fe0d85`)
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
