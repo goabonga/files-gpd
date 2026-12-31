@@ -40,9 +40,10 @@ files [folder]
 
 files opens `folder` (default: the current one) as a tree: the tab bar shows
 its name, the tree lists its entries (folders first) with icons coloured by
-file type, and the status bar shows the folder, the selected path and the
-position of the selection. On a terminal of 80 columns or more, the right half
-holds two tabs about the selected entry:
+file type, and the status bar shows the name of the program, the folder, the
+selected path, the position of the selection and the version of files. On a
+terminal of 80 columns or more, the right half holds two tabs about the
+selected entry:
 
 - **Info**: its name and kind, its MIME type and charset as detected by
   libmagic, its size (the number of entries for a folder), the target of a
