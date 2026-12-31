@@ -322,13 +322,21 @@ static void draw(files_view *v)
 	snprintf(position, sizeof(position), "%zu/%zu", v->tree.selected + 1,
 		 v->tree.count);
 	const ctui_segment left[] = {
-	    {home_relative(root->path, where, sizeof(where)), CTUI_TONE_DARK,
-	     true},
+	    {"files", CTUI_TONE_DARK, true},
+	    {home_relative(root->path, where, sizeof(where)), CTUI_TONE_IDLE,
+	     false},
 	    {v->message[0] ? v->message : selected_path(&v->tree),
 	     v->message[0] ? CTUI_TONE_BAD : CTUI_TONE_INFO, false}};
-	const ctui_segment right[] = {{position, CTUI_TONE_DARK, false}};
+	const ctui_segment right[] = {{position, CTUI_TONE_IDLE, false},
+				      {FILES_VERSION, CTUI_TONE_DARK, false}};
+	/* The bar drops a right run that does not fit: give up the version
+	 * first, so that the position stays as long as there is room. */
+	size_t right_count = 2;
+	if (ctui_statusbar_width(left, 3) + ctui_statusbar_width(right, 2) >=
+	    COLS)
+		right_count = 1;
 	if (LINES > 1)
-		ctui_statusbar_draw(LINES - 1, left, 2, right, 1);
+		ctui_statusbar_draw(LINES - 1, left, 3, right, right_count);
 	if (v->help_visible)
 		ctui_helpview_draw(&v->help.view);
 	curs_set(v->op != OP_NONE && v->op != OP_DELETE && !v->picking);
